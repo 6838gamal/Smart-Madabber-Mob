@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
-import '../models/app_screen.dart';          // ← أُضيف: التعريف الموحد لـ AppScreen
 import '../widgets/sidebar_widget.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
