@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/inventory_provider.dart';
+import '../../models/inventory_models.dart';
 import '../../theme/app_theme.dart';
 
 class ItemGroupsScreen extends StatelessWidget {
@@ -9,7 +10,7 @@ class ItemGroupsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
+    final provider = context.watch<InventoryProvider>();
     final groups = provider.itemGroups;
 
     return Scaffold(
@@ -20,13 +21,15 @@ class ItemGroupsScreen extends StatelessWidget {
               itemCount: groups.length,
               separatorBuilder: (_, __) => const Divider(height: 1),
               itemBuilder: (_, i) => ListTile(
-                leading: const Icon(Icons.folder_outlined, color: AppColors.primary),
+                leading: const Icon(Icons.folder_outlined,
+                    color: AppColors.primary),
                 title: Text(groups[i].name),
                 subtitle: Text('عدد الأصناف: ${groups[i].itemsCount}'),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  onPressed: () =>
-                      context.read<AppProvider>().deleteItemGroup(groups[i].id),
+                  onPressed: () => context
+                      .read<InventoryProvider>()
+                      .deleteItemGroup(groups[i].id),
                 ),
                 onTap: () => _showDialog(context, groups[i].name),
               ),
@@ -56,7 +59,7 @@ class ItemGroupsScreen extends StatelessWidget {
           FilledButton(
             onPressed: () {
               context
-                  .read<AppProvider>()
+                  .read<InventoryProvider>()
                   .saveItemGroup(ItemGroup(name: ctrl.text.trim()));
               Navigator.pop(context);
             },
