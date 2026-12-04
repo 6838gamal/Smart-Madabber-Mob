@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/inventory_provider.dart';
+import '../../models/inventory_models.dart';
 import '../../theme/app_theme.dart';
 
 class StockTransferScreen extends StatefulWidget {
@@ -18,7 +19,7 @@ class _StockTransferScreenState extends State<StockTransferScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
+    final provider = context.watch<InventoryProvider>();
     return Scaffold(
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -29,7 +30,8 @@ class _StockTransferScreenState extends State<StockTransferScreen> {
               decoration: const InputDecoration(labelText: 'من مخزن'),
               value: _from,
               items: provider.warehouses
-                  .map((w) => DropdownMenuItem(value: w.name, child: Text(w.name)))
+                  .map((w) =>
+                      DropdownMenuItem(value: w.name, child: Text(w.name)))
                   .toList(),
               onChanged: (v) => setState(() => _from = v),
             ),
@@ -38,7 +40,8 @@ class _StockTransferScreenState extends State<StockTransferScreen> {
               decoration: const InputDecoration(labelText: 'إلى مخزن'),
               value: _to,
               items: provider.warehouses
-                  .map((w) => DropdownMenuItem(value: w.name, child: Text(w.name)))
+                  .map((w) =>
+                      DropdownMenuItem(value: w.name, child: Text(w.name)))
                   .toList(),
               onChanged: (v) => setState(() => _to = v),
             ),
@@ -61,7 +64,7 @@ class _StockTransferScreenState extends State<StockTransferScreen> {
             FilledButton.icon(
               onPressed: () {
                 if (_from == null || _to == null || _item == null) return;
-                context.read<AppProvider>().transferStock(
+                context.read<InventoryProvider>().transferStock(
                       from: _from!,
                       to: _to!,
                       itemId: _item!.id,
