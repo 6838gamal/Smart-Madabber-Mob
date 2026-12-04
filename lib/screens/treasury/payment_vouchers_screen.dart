@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/treasury_provider.dart';
+import '../../models/treasury_models.dart';
 import '../../theme/app_theme.dart';
 
 class PaymentVouchersScreen extends StatelessWidget {
@@ -9,7 +10,7 @@ class PaymentVouchersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vouchers = context.watch<AppProvider>().paymentVouchers;
+    final vouchers = context.watch<TreasuryProvider>().paymentVouchers;
     return Scaffold(
       body: vouchers.isEmpty
           ? const Center(child: Text('لا توجد سندات صرف'))
@@ -26,6 +27,9 @@ class PaymentVouchersScreen extends StatelessWidget {
                   subtitle: Text(v.date),
                   trailing: Text('${v.amount.toStringAsFixed(2)}',
                       style: const TextStyle(fontWeight: FontWeight.bold)),
+                  onLongPress: () => context
+                      .read<TreasuryProvider>()
+                      .deletePaymentVoucher(i),
                 );
               },
             ),
@@ -62,7 +66,7 @@ class PaymentVouchersScreen extends StatelessWidget {
               child: const Text('إلغاء')),
           FilledButton(
             onPressed: () {
-              context.read<AppProvider>().addPaymentVoucher(
+              context.read<TreasuryProvider>().addPaymentVoucher(
                     Voucher(
                       party: partyCtrl.text.trim(),
                       amount: double.tryParse(amountCtrl.text) ?? 0,
