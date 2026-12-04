@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/app_screen.dart';
-import '../providers/app_provider.dart';          // ← AppProvider بدلاً من NavigationProvider
+import '../providers/navigation_provider.dart';   // ← NavigationProvider
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
-import '../screens/drawer_screen.dart';          // ← AppSidebar و AppDrawer
+import 'drawer_screen.dart';                     // ← AppSidebar + AppDrawer
 
 // ── شاشات أساسية ──────────────────────────────────────
 import 'dashboard_screen.dart';
@@ -70,7 +70,9 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.watch<AppProvider>();          // ← AppProvider
+    final nav = context.watch<NavigationProvider>();
+    debugPrint('🔵 HomeScreen rebuild → ${nav.currentScreen}');
+
     final width = MediaQuery.of(context).size.width;
     final isWide = width >= 700;
 
@@ -272,7 +274,7 @@ class _BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.watch<AppProvider>();          // ← AppProvider
+    final nav = context.watch<NavigationProvider>();
     final l10n = L10n.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
