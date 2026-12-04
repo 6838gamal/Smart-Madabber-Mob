@@ -10,6 +10,7 @@ import '../models/sales_document.dart';
 import '../models/supplier.dart';
 import '../models/purchase_invoice.dart';
 import '../models/purchase_document.dart';
+import '../models/discount.dart';
 
 class StorageService {
   static const _resourcesKey = 'sm_resources';
@@ -24,6 +25,7 @@ class StorageService {
   static const _suppliersKey = 'sm_suppliers';
   static const _purchaseInvoicesKey = 'sm_purchase_invoices';
   static const _purchaseDocumentsKey = 'sm_purchase_documents';
+  static const _discountsKey = 'sm_discounts';
 
   SharedPreferences? _prefs;
 
@@ -164,6 +166,22 @@ class StorageService {
 
   Future<void> savePurchaseDocuments(List<PurchaseDocument> docs) async {
     await prefs.setString(_purchaseDocumentsKey, jsonEncode(docs.map((d) => d.toJson()).toList()));
+  }
+
+  // ─── Discounts (الخصومات) ─────────────────────────────────────────────────
+
+  Future<List<Discount>> loadDiscounts() async {
+    final json = prefs.getString(_discountsKey);
+    if (json == null) return [];
+    final list = jsonDecode(json) as List;
+    return list.map((e) => Discount.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<void> saveDiscounts(List<Discount> discounts) async {
+    await prefs.setString(
+      _discountsKey,
+      jsonEncode(discounts.map((d) => d.toJson()).toList()),
+    );
   }
 
   // ─── Settings ─────────────────────────────────────────────────────────────
