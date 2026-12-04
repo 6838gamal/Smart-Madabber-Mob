@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/inventory_provider.dart';
 import '../../theme/app_theme.dart';
 
 class StockBalanceScreen extends StatelessWidget {
@@ -9,13 +9,13 @@ class StockBalanceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = context.watch<AppProvider>().items;
+    final items = context.watch<InventoryProvider>().items;
     return Scaffold(
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(12),
         child: DataTable(
-          headingRowColor: WidgetStatePropertyAll(
-              AppColors.primary.withOpacity(0.1)),
+          headingRowColor:
+              WidgetStatePropertyAll(AppColors.primary.withOpacity(0.1)),
           columns: const [
             DataColumn(label: Text('الصنف')),
             DataColumn(label: Text('الوحدة')),
