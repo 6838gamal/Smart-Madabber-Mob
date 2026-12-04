@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/treasury_provider.dart';
+import '../../models/treasury_models.dart';
 import '../../theme/app_theme.dart';
 
 enum ChequeFilter { incoming, outgoing, due }
@@ -12,18 +13,12 @@ class ChequesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final all = context.watch<AppProvider>().cheques;
-    final list = all.where((c) {
-      switch (filter) {
-        case ChequeFilter.incoming:
-          return c.direction == 'in';
-        case ChequeFilter.outgoing:
-          return c.direction == 'out';
-        case ChequeFilter.due:
-          return DateTime.parse(c.dueDate).isBefore(
-              DateTime.now().add(const Duration(days: 7)));
-      }
-    }).toList();
+    final provider = context.watch<TreasuryProvider>();
+    final list = switch (filter) {
+      ChequeFilter.incoming => provider.incomingCheques,
+      ChequeFilter.outgoing => provider.outgoingCheques,
+      ChequeFilter.due => provider.dueCheques,
+    };
 
     return Scaffold(
       body: list.isEmpty
@@ -45,6 +40,8 @@ class ChequesScreen extends StatelessWidget {
                   subtitle: Text('استحقاق: ${c.dueDate}'),
                   trailing: Text(c.amount.toStringAsFixed(2),
                       style: const TextStyle(fontWeight: FontWeight.bold)),
+                  onLongPress: () =>
+                      context.read<TreasuryProvider>().deleteCheque(i),
                 );
               },
             ),
@@ -88,8 +85,8 @@ class ChequesScreen extends StatelessWidget {
                   decoration: const InputDecoration(labelText: 'المبلغ')),
               TextField(
                   controller: dueCtrl,
-                  decoration:
-                      const InputDecoration(labelText: 'تاريخ الاستحقاق (YYYY-MM-DD)')),
+                  decoration: const InputDecoration(
+                      labelText: 'تاريخ الاستحقاق (YYYY-MM-DD)')),
             ],
           ),
           actions: [
@@ -98,7 +95,7 @@ class ChequesScreen extends StatelessWidget {
                 child: const Text('إلغاء')),
             FilledButton(
               onPressed: () {
-                context.read<AppProvider>().addCheque(
+                context.read<TreasuryProvider>().addCheque(
                       Cheque(
                         party: partyCtrl.text.trim(),
                         amount: double.tryParse(amountCtrl.text) ?? 0,
