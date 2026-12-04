@@ -1,4 +1,5 @@
-// models/treasury_models.dart
+// lib/models/treasury_models.dart
+
 class Voucher {
   final String party;
   final double amount;
@@ -31,5 +32,16 @@ class Cheque {
 class Discount {
   final String name;
   final double percent;
+
   Discount({required this.name, required this.percent});
+
+  factory Discount.fromJson(Map<String, dynamic> json) => Discount(
+        name: json['name'] as String? ?? '',
+        percent: (json['percent'] as num?)?.toDouble() ?? 0.0,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'percent': percent,
+      };
 }
