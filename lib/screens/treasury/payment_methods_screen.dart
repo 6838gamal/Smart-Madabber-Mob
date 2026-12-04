@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/treasury_provider.dart';
 import '../../theme/app_theme.dart';
 
 class PaymentMethodsScreen extends StatelessWidget {
@@ -9,7 +9,7 @@ class PaymentMethodsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final methods = context.watch<AppProvider>().paymentMethods;
+    final methods = context.watch<TreasuryProvider>().paymentMethods;
     return Scaffold(
       body: methods.isEmpty
           ? const Center(child: Text('لا توجد طرق دفع'))
@@ -22,8 +22,9 @@ class PaymentMethodsScreen extends StatelessWidget {
                 title: Text(methods[i]),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  onPressed: () =>
-                      context.read<AppProvider>().deletePaymentMethod(methods[i]),
+                  onPressed: () => context
+                      .read<TreasuryProvider>()
+                      .deletePaymentMethod(methods[i]),
                 ),
               ),
             ),
@@ -50,7 +51,7 @@ class PaymentMethodsScreen extends StatelessWidget {
               child: const Text('إلغاء')),
           FilledButton(
             onPressed: () {
-              context.read<AppProvider>().addPaymentMethod(ctrl.text.trim());
+              context.read<TreasuryProvider>().addPaymentMethod(ctrl.text.trim());
               Navigator.pop(context);
             },
             child: const Text('حفظ'),
