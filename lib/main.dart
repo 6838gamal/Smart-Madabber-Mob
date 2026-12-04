@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
-import 'providers/app_provider.dart';
-import 'providers/sales_provider.dart';
-import 'providers/purchases_provider.dart';
+
+// ── Providers ─────────────────────────────────────────
+import 'providers/app_provider.dart';          // اللغة/الثيم/التحميل/التخزين
+import 'providers/navigation_provider.dart';   // التنقل فقط
+import 'providers/core_provider.dart';         // بيانات مرجعية مشتركة
+import 'providers/inventory_provider.dart';    // المخزون
+import 'providers/treasury_provider.dart';     // الخزينة والبنوك
+import 'providers/sales_provider.dart';        // المبيعات + الخصومات
+import 'providers/purchases_provider.dart';    // المشتريات
+
 import 'theme/app_theme.dart';
 import 'screens/home_screen.dart';
 
@@ -11,19 +18,40 @@ void main() {
   runApp(
     MultiProvider(
       providers: [
+        // ── 1) AppProvider: اللغة/الثيم/التحميل/التخزين ──
         ChangeNotifierProvider(create: (_) => AppProvider()..init()),
-        ChangeNotifierProvider(create: (ctx) {
-          final app = ctx.read<AppProvider>();
-          final sales = SalesProvider(app.storage);
-          sales.init();
-          return sales;
-        }),
-        ChangeNotifierProvider(create: (ctx) {
-          final app = ctx.read<AppProvider>();
-          final purchases = PurchasesProvider(app.storage);
-          purchases.init();
-          return purchases;
-        }),
+
+        // ── 2) التنقل (يعتمد على لا شيء) ─────────────────
+        ChangeNotifierProvider(create: (_) => NavigationProvider()),
+
+        // ── 3) البيانات المرجعية المشتركة ────────────────
+        ChangeNotifierProvider(create: (_) => CoreProvider()),
+
+        // ── 4) المخزون ───────────────────────────────────
+        ChangeNotifierProvider(create: (_) => InventoryProvider()),
+
+        // ── 5) الخزينة والبنوك ───────────────────────────
+        ChangeNotifierProvider(create: (_) => TreasuryProvider()),
+
+        // ── 6) المبيعات (يحتاج storage من AppProvider) ───
+        ChangeNotifierProvider(
+          create: (ctx) {
+            final app = ctx.read<AppProvider>();
+            final sales = SalesProvider(app.storage);
+            sales.init();
+            return sales;
+          },
+        ),
+
+        // ── 7) المشتريات (يحتاج storage من AppProvider) ──
+        ChangeNotifierProvider(
+          create: (ctx) {
+            final app = ctx.read<AppProvider>();
+            final purchases = PurchasesProvider(app.storage);
+            purchases.init();
+            return purchases;
+          },
+        ),
       ],
       child: const SmartAdvisorApp(),
     ),
@@ -35,16 +63,17 @@ class SmartAdvisorApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
-    final isAr = provider.language == 'ar';
+    // ✅ ما زلنا نقرأ اللغة/الثيم/التحميل من AppProvider
+    final settings = context.watch<AppProvider>();
+    final isAr = settings.language == 'ar';
 
     return MaterialApp(
-      title: 'المدبّر الذكي —   Smart Advisor',
+      title: 'المدبّر الذكي — Smart Advisor',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: provider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      locale: Locale(provider.language),
+      themeMode: settings.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      locale: Locale(settings.language),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -55,7 +84,7 @@ class SmartAdvisorApp extends StatelessWidget {
         textDirection: isAr ? TextDirection.rtl : TextDirection.ltr,
         child: child!,
       ),
-      home: provider.isLoading ? const _SplashScreen() : const HomeScreen(),
+      home: settings.isLoading ? const _SplashScreen() : const HomeScreen(),
     );
   }
 }
