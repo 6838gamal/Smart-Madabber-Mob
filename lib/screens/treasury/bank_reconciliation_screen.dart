@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/treasury_provider.dart';
+import '../../models/treasury_models.dart';
 import '../../theme/app_theme.dart';
 
 class BankReconciliationScreen extends StatefulWidget {
@@ -17,7 +18,7 @@ class _BankReconciliationScreenState extends State<BankReconciliationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = context.watch<AppProvider>().bankAccounts;
+    final accounts = context.watch<TreasuryProvider>().bankAccounts;
     return Scaffold(
       body: Padding(
         padding: const EdgeInsets.all(16),
