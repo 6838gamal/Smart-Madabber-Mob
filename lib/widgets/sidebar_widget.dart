@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/sidebar_node.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
+import '../models/app_screen.dart';
 
 class SidebarWidget extends StatefulWidget {
   final List<SidebarNode> nodes;
