@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/inventory_provider.dart';
 import '../../theme/app_theme.dart';
 
 class UnitsScreen extends StatelessWidget {
@@ -9,7 +9,7 @@ class UnitsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final units = context.watch<AppProvider>().units;
+    final units = context.watch<InventoryProvider>().units;
     return Scaffold(
       body: units.isEmpty
           ? const Center(child: Text('لا توجد وحدات'))
@@ -23,7 +23,7 @@ class UnitsScreen extends StatelessWidget {
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
                   onPressed: () =>
-                      context.read<AppProvider>().deleteUnit(units[i]),
+                      context.read<InventoryProvider>().deleteUnit(units[i]),
                 ),
               ),
             ),
@@ -51,7 +51,7 @@ class UnitsScreen extends StatelessWidget {
               child: const Text('إلغاء')),
           FilledButton(
             onPressed: () {
-              context.read<AppProvider>().addUnit(ctrl.text.trim());
+              context.read<InventoryProvider>().addUnit(ctrl.text.trim());
               Navigator.pop(context);
             },
             child: const Text('حفظ'),
