@@ -441,7 +441,7 @@ class AppSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.watch<NavigationProvider>();   // ← NavigationProvider
+    final nav = context.watch<NavigationProvider>();
     final l10n = L10n.of(context);
     final tree = buildSidebarTree(l10n);
 
@@ -461,7 +461,7 @@ class AppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.watch<NavigationProvider>();   // ← NavigationProvider
+    final nav = context.watch<NavigationProvider>();
     final l10n = L10n.of(context);
     final tree = buildSidebarTree(l10n);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -505,7 +505,7 @@ class AppDrawer extends StatelessWidget {
                 selectedScreen: nav.currentScreen,
                 showHeader: false,
                 onItemSelected: (screen) {
-                  nav.navigateTo(screen);            // ← NavigationProvider
+                  nav.navigateTo(screen);
                   Navigator.pop(context);
                 },
               ),
