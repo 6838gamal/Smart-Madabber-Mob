@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/inventory_provider.dart';
+import '../../models/inventory_models.dart';
 import '../../theme/app_theme.dart';
 
 class ItemsListScreen extends StatefulWidget {
@@ -15,7 +16,7 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
+    final provider = context.watch<InventoryProvider>();
     final items = provider.items
         .where((e) => e.name.toLowerCase().contains(_query.toLowerCase()))
         .toList();
@@ -57,6 +58,9 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         onTap: () => _showItemDialog(context, item: item),
+                        onLongPress: () {
+                          context.read<InventoryProvider>().deleteItem(item.id);
+                        },
                       );
                     },
                   ),
@@ -111,16 +115,18 @@ class _ItemsListScreenState extends State<ItemsListScreen> {
           FilledButton(
             onPressed: () {
               final newItem = InventoryItem(
-                id: item?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+                id: item?.id ??
+                    DateTime.now().millisecondsSinceEpoch.toString(),
                 name: nameCtrl.text.trim(),
                 unit: unitCtrl.text.trim(),
                 price: double.tryParse(priceCtrl.text) ?? 0,
                 stock: double.tryParse(stockCtrl.text) ?? 0,
               );
+              final p = context.read<InventoryProvider>();
               if (item == null) {
-                context.read<AppProvider>().addItem(newItem);
+                p.addItem(newItem);
               } else {
-                context.read<AppProvider>().updateItem(newItem);
+                p.updateItem(newItem);
               }
               Navigator.pop(context);
             },
