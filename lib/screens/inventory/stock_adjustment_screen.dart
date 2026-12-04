@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/inventory_provider.dart';
+import '../../models/inventory_models.dart';
 import '../../theme/app_theme.dart';
 
 class StockAdjustmentScreen extends StatefulWidget {
@@ -17,7 +18,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = context.watch<AppProvider>().items;
+    final items = context.watch<InventoryProvider>().items;
     return Scaffold(
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -35,8 +36,8 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
             TextField(
               controller: _qtyCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                  labelText: 'الكمية الفعلية بعد الجرد'),
+              decoration:
+                  const InputDecoration(labelText: 'الكمية الفعلية بعد الجرد'),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -53,7 +54,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
             FilledButton.icon(
               onPressed: () {
                 if (_item == null) return;
-                context.read<AppProvider>().adjustStock(
+                context.read<InventoryProvider>().adjustStock(
                       itemId: _item!.id,
                       newQty: double.tryParse(_qtyCtrl.text) ?? 0,
                       reason: _reason,
