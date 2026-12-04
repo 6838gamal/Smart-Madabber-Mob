@@ -7,6 +7,7 @@ import '../models/insight.dart';
 import '../models/account.dart';
 import '../models/journal_entry.dart';
 import '../models/cost_center.dart';
+import '../models/app_screen.dart';          // ✅ أُضيف: التعريف الموحد
 import '../services/storage_service.dart';
 import '../engine/rules_engine.dart';
 import '../engine/seed_data.dart';
@@ -14,73 +15,6 @@ import '../engine/seed_accounts.dart';
 import '../models/recurring_journal.dart';
 
 const _uuid = Uuid();
-
-/// ---------------------------------------------------------------
-/// الشاشات المتاحة في التطبيق
-/// ---------------------------------------------------------------
-/// ⚠️ هذا هو التعريف الوحيد لـ AppScreen في المشروع.
-/// أي ملف آخر يجب أن يستورد هذا الملف للوصول إلى AppScreen.
-/// تم حذف `lib/models/app_screen.dart` نهائياً.
-enum AppScreen {
-  // ── أساسية ─────────────────────────────────────────────────
-  dashboard,
-  resources,
-  transactions,
-  insights,
-  reports,
-  settings,
-  help,
-
-  // ── المحاسبة ───────────────────────────────────────────────
-  chartOfAccounts,
-  journalEntryNew,
-  journalEntriesList,
-  recurringJournals,
-  generalLedger,
-  trialBalance,
-  profitLoss,
-  balanceSheet,
-  cashFlow,
-  costCenters,
-  openingBalances,
-
-  // ── المبيعات ───────────────────────────────────────────────
-  salesInvoiceNew,
-  salesInvoicesList,
-  salesReturns,
-  quotations,
-  salesOrders,
-  customersList,
-  discounts,
-
-  // ── المشتريات ──────────────────────────────────────────────
-  purchaseInvoiceNew,
-  purchaseInvoicesList,
-  purchaseReturns,
-  purchaseOrders,
-  suppliersList,
-
-  // ── المخزون ────────────────────────────────────────────────
-  itemsList,
-  itemGroups,
-  units,
-  warehousesList,
-  stockTransfer,
-  stockBalance,
-  stockAdjustment,
-  stockDamage,
-
-  // ── الخزينة والبنوك ────────────────────────────────────────
-  receiptVouchers,
-  paymentVouchers,
-  paymentMethods,
-  cashboxes,
-  bankAccounts,
-  chequesIn,
-  chequesOut,
-  chequesDue,
-  bankReconciliation,
-}
 
 class AppProvider extends ChangeNotifier {
   final StorageService _storage = StorageService();
