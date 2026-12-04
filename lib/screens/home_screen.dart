@@ -65,6 +65,9 @@ import 'treasury/cheques_screen.dart';
 import 'treasury/bank_reconciliation_screen.dart';
 import 'treasury/discounts_screen.dart';
 
+// في أعلى الملف، أضف:
+import '../models/sidebar_node.dart';
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
