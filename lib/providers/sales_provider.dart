@@ -4,11 +4,12 @@ import 'package:uuid/uuid.dart';
 import '../models/customer.dart';
 import '../models/sales_invoice.dart';
 import '../models/sales_document.dart';
+import '../models/treasury_models.dart';   // ✅ للخصومات
 import '../services/storage_service.dart';
 
 const _uuid = Uuid();
 
-/// مزوّد وحدة المبيعات — العملاء + الفواتير + المستندات (عروض/أوامر/مرتجعات)
+/// مزوّد وحدة المبيعات — العملاء + الفواتير + المستندات (عروض/أوامر/مرتجعات) + الخصومات
 class SalesProvider extends ChangeNotifier {
   final StorageService _storage;
 
@@ -17,12 +18,14 @@ class SalesProvider extends ChangeNotifier {
   List<Customer> _customers = [];
   List<SalesInvoice> _invoices = [];
   List<SalesDocument> _documents = [];
+  List<Discount> _discounts = [];        // ✅ جديد
   bool _isLoading = true;
 
   // ── Getters ──────────────────────────────────────────────
   List<Customer> get customers => List.unmodifiable(_customers);
   List<SalesInvoice> get invoices => List.unmodifiable(_invoices);
   List<SalesDocument> get documents => List.unmodifiable(_documents);
+  List<Discount> get discounts => List.unmodifiable(_discounts);  // ✅ جديد
   bool get isLoading => _isLoading;
 
   List<Customer> get activeCustomers =>
@@ -85,6 +88,7 @@ class SalesProvider extends ChangeNotifier {
     _customers = await _storage.loadCustomers();
     _invoices = await _storage.loadSalesInvoices();
     _documents = await _storage.loadSalesDocuments();
+    _discounts = await _storage.loadDiscounts();   // ✅ جديد
     _isLoading = false;
     notifyListeners();
   }
@@ -280,6 +284,30 @@ class SalesProvider extends ChangeNotifier {
     await updateDocument(updated);
 
     return invoice;
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // ✅ الخصومات (جديد)
+  // ═══════════════════════════════════════════════════════════
+  Future<void> addDiscount(Discount discount) async {
+    _discounts = [..._discounts, discount];
+    await _storage.saveDiscounts(_discounts);
+    notifyListeners();
+  }
+
+  Future<void> updateDiscount(Discount discount) async {
+    _discounts = _discounts
+        .map((d) => d.name == discount.name ? discount : d)
+        .toList();
+    await _storage.saveDiscounts(_discounts);
+    notifyListeners();
+  }
+
+  Future<void> deleteDiscount(int index) async {
+    if (index < 0 || index >= _discounts.length) return;
+    _discounts = List<Discount>.from(_discounts)..removeAt(index);
+    await _storage.saveDiscounts(_discounts);
+    notifyListeners();
   }
 
   // ── ID generators ────────────────────────────────────────
