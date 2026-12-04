@@ -10,7 +10,7 @@ import '../models/sales_document.dart';
 import '../models/supplier.dart';
 import '../models/purchase_invoice.dart';
 import '../models/purchase_document.dart';
-import '../models/discount.dart';
+import '../models/treasury_models.dart';
 
 class StorageService {
   static const _resourcesKey = 'sm_resources';
