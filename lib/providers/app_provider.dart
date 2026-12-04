@@ -18,6 +18,9 @@ const _uuid = Uuid();
 /// ---------------------------------------------------------------
 /// الشاشات المتاحة في التطبيق
 /// ---------------------------------------------------------------
+/// ⚠️ هذا هو التعريف الوحيد لـ AppScreen في المشروع.
+/// أي ملف آخر يجب أن يستورد هذا الملف للوصول إلى AppScreen.
+/// تم حذف `lib/models/app_screen.dart` نهائياً.
 enum AppScreen {
   // ── أساسية ─────────────────────────────────────────────────
   dashboard,
@@ -132,9 +135,8 @@ class AppProvider extends ChangeNotifier {
       _resources.where((r) => r.status == ResourceStatus.low).length;
 
   List<RecurringJournal> _recurringJournals = [];
-List<RecurringJournal> get recurringJournals =>
-    List.unmodifiable(_recurringJournals);
-
+  List<RecurringJournal> get recurringJournals =>
+      List.unmodifiable(_recurringJournals);
 
   StorageService get storage => _storage;
 
@@ -180,7 +182,6 @@ List<RecurringJournal> get recurringJournals =>
       _insights = await _storage.loadInsights();
     }
 
-    // ── تحميل الحسابات والقيود (مؤقتاً من seed) ───────────
     if (_accounts.isEmpty) {
       _accounts = seedAccounts;
       _journalEntries = buildSeedJournalEntries();
@@ -457,7 +458,6 @@ List<RecurringJournal> get recurringJournals =>
     }
   }
 
-  /// الحسابات الورقية فقط (ليس لها أبناء) — هي القابلة للترحيل
   List<Account> get leafAccounts {
     final parentIds = _accounts
         .where((a) => a.parentId != null)
@@ -474,12 +474,10 @@ List<RecurringJournal> get recurringJournals =>
   List<Account> get sortedAccounts =>
       List<Account>.from(_accounts)..sort((a, b) => a.code.compareTo(b.code));
 
-  /// كل الحسابات من نوع معيّن
   List<Account> accountsByType(AccountType type) =>
       _accounts.where((a) => a.type == type).toList()
         ..sort((a, b) => a.code.compareTo(b.code));
 
-  /// الحسابات النقدية (تقريبي: أصول بأسماء/أكواد نقدية)
   List<Account> get cashAccounts {
     return _accounts.where((a) {
       if (a.type != AccountType.asset) return false;
@@ -495,7 +493,6 @@ List<RecurringJournal> get recurringJournals =>
       ..sort((a, b) => a.code.compareTo(b.code));
   }
 
-  /// هل هذا الحساب نقدي؟
   bool isCashAccount(String accountId) {
     final acc = accountById(accountId);
     if (acc == null) return false;
@@ -512,7 +509,6 @@ List<RecurringJournal> get recurringJournals =>
 
   // ── Journal Entries / Ledger ──────────────────────────────
 
-  /// حركات حساب معيّن ضمن فترة
   List<LedgerMovement> movementsForAccount(
     String accountId, {
     DateTime? from,
@@ -540,7 +536,6 @@ List<RecurringJournal> get recurringJournals =>
     return result;
   }
 
-  /// الرصيد الافتتاحي للحساب (كل ما قبل `from`)
   double openingBalanceFor(String accountId, {DateTime? from}) {
     if (from == null) return 0;
     double total = 0;
@@ -554,7 +549,6 @@ List<RecurringJournal> get recurringJournals =>
     return total;
   }
 
-  /// رصيد الحساب الحالي (كل القيود حتى الآن)
   double currentBalanceFor(String accountId) {
     double total = 0;
     for (final entry in _journalEntries) {
@@ -566,8 +560,6 @@ List<RecurringJournal> get recurringJournals =>
     return total;
   }
 
-  /// مجموع مدين/دائن لكل حساب ضمن فترة
-  /// القيمة المعادة: accountId → (debit, credit)
   Map<String, ({double debit, double credit})> totalsByAccount({
     DateTime? from,
     DateTime? to,
@@ -589,7 +581,6 @@ List<RecurringJournal> get recurringJournals =>
     return result;
   }
 
-  /// القيود ضمن فترة (مفيد للتقارير)
   List<JournalEntry> entriesInRange({DateTime? from, DateTime? to}) {
     return _journalEntries.where((e) {
       if (from != null && e.date.isBefore(from)) return false;
@@ -601,38 +592,29 @@ List<RecurringJournal> get recurringJournals =>
       ..sort((a, b) => a.date.compareTo(b.date));
   }
 
-  /// إضافة قيد جديد (يتحقق من التوازن)
   Future<void> addJournalEntry(JournalEntry entry) async {
     if (!entry.isBalanced) {
       throw ArgumentError('القيد غير متوازن: مجموع المدين ≠ مجموع الدائن');
     }
     _journalEntries = [entry, ..._journalEntries];
-    // await _storage.saveJournalEntries(_journalEntries);
     notifyListeners();
   }
 
-  /// حذف قيد
   Future<void> deleteJournalEntry(String id) async {
     _journalEntries = _journalEntries.where((e) => e.id != id).toList();
-    // await _storage.saveJournalEntries(_journalEntries);
     notifyListeners();
   }
 
-  /// إضافة حساب
   Future<void> addAccount(Account account) async {
     _accounts = [..._accounts, account];
-    // await _storage.saveAccounts(_accounts);
     notifyListeners();
   }
 
-  /// تحديث حساب
   Future<void> updateAccount(Account account) async {
     _accounts = _accounts.map((a) => a.id == account.id ? account : a).toList();
-    // await _storage.saveAccounts(_accounts);
     notifyListeners();
   }
 
-  /// حذف حساب (إن لم يكن له حركات أو أبناء)
   Future<void> deleteAccount(String id) async {
     final hasMovements = _journalEntries.any(
       (e) => e.lines.any((l) => l.accountId == id),
@@ -645,18 +627,15 @@ List<RecurringJournal> get recurringJournals =>
       throw ArgumentError('لا يمكن حذف حساب له حسابات فرعية');
     }
     _accounts = _accounts.where((a) => a.id != id).toList();
-    // await _storage.saveAccounts(_accounts);
     notifyListeners();
   }
 
-  // ── Opening Balances (الأرصدة الافتتاحية) ─────────────────
+  // ── Opening Balances ──────────────────────────────────────
   static const String openingBalanceRefPrefix = 'OB-';
 
-  /// هل القيد هو قيد الأرصدة الافتتاحية؟
   bool isOpeningBalanceEntry(JournalEntry e) =>
       e.reference.startsWith(openingBalanceRefPrefix);
 
-  /// جلب قيد الأرصدة الافتتاحية (إن وجد)
   JournalEntry? get openingBalanceEntry {
     try {
       return _journalEntries.firstWhere(
@@ -667,8 +646,6 @@ List<RecurringJournal> get recurringJournals =>
     }
   }
 
-  /// استخراج الأرصدة الافتتاحية الحالية كـ map (accountId → signed balance)
-  /// الإشارة: موجب = في اتجاه طبيعة الحساب، سالب = عكسها
   Map<String, double> get openingBalancesMap {
     final entry = openingBalanceEntry;
     if (entry == null) return {};
@@ -684,17 +661,14 @@ List<RecurringJournal> get recurringJournals =>
     return result;
   }
 
-  /// حفظ الأرصدة الافتتاحية (يحذف القيد القديم ويُنشئ جديداً)
   Future<void> saveOpeningBalances({
     required DateTime date,
     required Map<String, double> balances,
   }) async {
-    // حذف القيد القديم
     _journalEntries = _journalEntries
         .where((e) => !isOpeningBalanceEntry(e))
         .toList();
 
-    // بناء سطور القيد
     final lines = <JournalLine>[];
     for (final entry in balances.entries) {
       if (entry.value.abs() < 0.01) continue;
@@ -726,7 +700,6 @@ List<RecurringJournal> get recurringJournals =>
 
     if (lines.isEmpty) return;
 
-    // التحقق من التوازن
     final totalDebit = lines.fold<double>(0, (s, l) => s + l.debit);
     final totalCredit = lines.fold<double>(0, (s, l) => s + l.credit);
     if ((totalDebit - totalCredit).abs() > 0.01) {
@@ -744,11 +717,10 @@ List<RecurringJournal> get recurringJournals =>
     );
 
     _journalEntries = [entry, ..._journalEntries];
-    // await _storage.saveJournalEntries(_journalEntries);
     notifyListeners();
   }
 
-  // ── Cost Centers (مراكز التكلفة) ──────────────────────────
+  // ── Cost Centers ──────────────────────────────────────────
   CostCenter? costCenterById(String id) {
     try {
       return _costCenters.firstWhere((c) => c.id == id);
@@ -761,7 +733,6 @@ List<RecurringJournal> get recurringJournals =>
       List<CostCenter>.from(_costCenters)
         ..sort((a, b) => a.code.compareTo(b.code));
 
-  /// المراكز الورقية (ليس لها أبناء) — القابلة للاستخدام في القيود
   List<CostCenter> get leafCostCenters {
     final parentIds = _costCenters
         .where((c) => c.parentId != null)
@@ -775,14 +746,12 @@ List<RecurringJournal> get recurringJournals =>
 
   Future<void> addCostCenter(CostCenter center) async {
     _costCenters = [..._costCenters, center];
-    // await _storage.saveCostCenters(_costCenters);
     notifyListeners();
   }
 
   Future<void> updateCostCenter(CostCenter center) async {
     _costCenters =
         _costCenters.map((c) => c.id == center.id ? center : c).toList();
-    // await _storage.saveCostCenters(_costCenters);
     notifyListeners();
   }
 
@@ -798,11 +767,9 @@ List<RecurringJournal> get recurringJournals =>
       throw ArgumentError('لا يمكن حذف مركز له مراكز فرعية');
     }
     _costCenters = _costCenters.where((c) => c.id != id).toList();
-    // await _storage.saveCostCenters(_costCenters);
     notifyListeners();
   }
 
-  /// إجمالي مدين/دائن لكل مركز تكلفة ضمن فترة
   Map<String, ({double debit, double credit})> totalsByCostCenter({
     DateTime? from,
     DateTime? to,
@@ -826,8 +793,7 @@ List<RecurringJournal> get recurringJournals =>
     return result;
   }
 
-
-  // ── Recurring Journals (القيود المتكررة) ──────────────────
+  // ── Recurring Journals ────────────────────────────────────
   RecurringJournal? recurringJournalById(String id) {
     try {
       return _recurringJournals.firstWhere((r) => r.id == id);
@@ -840,7 +806,6 @@ List<RecurringJournal> get recurringJournals =>
       List<RecurringJournal>.from(_recurringJournals)
         ..sort((a, b) => a.reference.compareTo(b.reference));
 
-  /// عدد القوالب المستحقة الآن
   int get dueRecurringCount =>
       _recurringJournals.where((r) => r.isDue).length;
 
@@ -849,7 +814,6 @@ List<RecurringJournal> get recurringJournals =>
       throw ArgumentError('القالب غير متوازن');
     }
     _recurringJournals = [..._recurringJournals, r];
-    // await _storage.saveRecurringJournals(_recurringJournals);
     notifyListeners();
   }
 
@@ -859,14 +823,12 @@ List<RecurringJournal> get recurringJournals =>
     }
     _recurringJournals =
         _recurringJournals.map((x) => x.id == r.id ? r : x).toList();
-    // await _storage.saveRecurringJournals(_recurringJournals);
     notifyListeners();
   }
 
   Future<void> deleteRecurringJournal(String id) async {
     _recurringJournals =
         _recurringJournals.where((r) => r.id != id).toList();
-    // await _storage.saveRecurringJournals(_recurringJournals);
     notifyListeners();
   }
 
@@ -877,7 +839,6 @@ List<RecurringJournal> get recurringJournals =>
     notifyListeners();
   }
 
-  /// إنشاء القيود المستحقة لقيد متكرر معيّن (حتى تاريخ محدد)
   Future<int> generateDueEntriesFor(String recurringId) async {
     final r = recurringJournalById(recurringId);
     if (r == null) return 0;
@@ -903,12 +864,10 @@ List<RecurringJournal> get recurringJournals =>
     _recurringJournals = _recurringJournals
         .map((x) => x.id == r.id ? x.copyWith(lastGenerated: last) : x)
         .toList();
-    // await _storage.saveJournalEntries(_journalEntries);
     notifyListeners();
     return generated.length;
   }
 
-  /// إنشاء كل القيود المستحقة لكل القوالب
   Future<int> generateAllDueEntries() async {
     int total = 0;
     final ids = _recurringJournals
@@ -927,9 +886,9 @@ List<RecurringJournal> get recurringJournals =>
     final dd = d.day.toString().padLeft(2, '0');
     return '$y$m$dd';
   }
- }
+}
 
-// ── LedgerMovement: حركة واحدة في دفتر الأستاذ ──────────────
+// ── LedgerMovement ──────────────────────────────────────────
 class LedgerMovement {
   final String entryId;
   final String reference;
