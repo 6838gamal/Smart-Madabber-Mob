@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/treasury_provider.dart';
+import '../../models/treasury_models.dart';
 import '../../theme/app_theme.dart';
 
 class ReceiptVouchersScreen extends StatelessWidget {
@@ -9,7 +10,7 @@ class ReceiptVouchersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vouchers = context.watch<AppProvider>().receiptVouchers;
+    final vouchers = context.watch<TreasuryProvider>().receiptVouchers;
     return Scaffold(
       body: vouchers.isEmpty
           ? const Center(child: Text('لا توجد سندات قبض'))
@@ -20,12 +21,15 @@ class ReceiptVouchersScreen extends StatelessWidget {
               itemBuilder: (_, i) {
                 final v = vouchers[i];
                 return ListTile(
-                  leading: const Icon(Icons.call_received,
-                      color: Colors.green),
+                  leading:
+                      const Icon(Icons.call_received, color: Colors.green),
                   title: Text(v.party),
                   subtitle: Text(v.date),
                   trailing: Text('${v.amount.toStringAsFixed(2)}',
                       style: const TextStyle(fontWeight: FontWeight.bold)),
+                  onLongPress: () => context
+                      .read<TreasuryProvider>()
+                      .deleteReceiptVoucher(i),
                 );
               },
             ),
@@ -62,7 +66,7 @@ class ReceiptVouchersScreen extends StatelessWidget {
               child: const Text('إلغاء')),
           FilledButton(
             onPressed: () {
-              context.read<AppProvider>().addReceiptVoucher(
+              context.read<TreasuryProvider>().addReceiptVoucher(
                     Voucher(
                       party: partyCtrl.text.trim(),
                       amount: double.tryParse(amountCtrl.text) ?? 0,
