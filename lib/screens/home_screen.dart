@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/app_screen.dart';           // ✅ AppScreen
-import '../providers/navigation_provider.dart';
+import '../models/app_screen.dart';
+import '../providers/app_provider.dart';          // ← AppProvider بدلاً من NavigationProvider
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
-import '../models/sidebar_node.dart';         // AppSidebar (إن كان هنا)
+import '../screens/drawer_screen.dart';          // ← AppSidebar و AppDrawer
 
 // ── شاشات أساسية ──────────────────────────────────────
 import 'dashboard_screen.dart';
@@ -17,7 +17,6 @@ import 'settings_screen.dart';
 import 'help_screen.dart';
 import 'add_entry_screen.dart';
 import 'ai_assistant_screen.dart';
-import 'drawer_screen.dart';
 
 // ── المحاسبة ──────────────────────────────────────────
 import 'accounting/general_ledger_screen.dart';
@@ -71,7 +70,7 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.watch<NavigationProvider>();
+    final nav = context.watch<AppProvider>();          // ← AppProvider
     final width = MediaQuery.of(context).size.width;
     final isWide = width >= 700;
 
@@ -273,7 +272,7 @@ class _BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.watch<NavigationProvider>();
+    final nav = context.watch<AppProvider>();          // ← AppProvider
     final l10n = L10n.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
