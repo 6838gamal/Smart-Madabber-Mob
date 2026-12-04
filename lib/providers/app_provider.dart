@@ -8,6 +8,7 @@ import '../models/account.dart';
 import '../models/journal_entry.dart';
 import '../models/cost_center.dart';
 import '../models/app_screen.dart';          // ✅ أُضيف: التعريف الموحد
+export '../models/app_screen.dart';   // ← يجعل AppScreen متاحاً لأي ملف يستورد app_provider
 import '../services/storage_service.dart';
 import '../engine/rules_engine.dart';
 import '../engine/seed_data.dart';
