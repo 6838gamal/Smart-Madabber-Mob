@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/inventory_provider.dart';
+import '../../models/inventory_models.dart';
 import '../../theme/app_theme.dart';
 
 class WarehousesListScreen extends StatelessWidget {
@@ -9,7 +10,7 @@ class WarehousesListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final warehouses = context.watch<AppProvider>().warehouses;
+    final warehouses = context.watch<InventoryProvider>().warehouses;
     return Scaffold(
       body: warehouses.isEmpty
           ? const Center(child: Text('لا توجد مخازن'))
@@ -22,6 +23,12 @@ class WarehousesListScreen extends StatelessWidget {
                     color: AppColors.primary),
                 title: Text(warehouses[i].name),
                 subtitle: Text(warehouses[i].location ?? ''),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  onPressed: () => context
+                      .read<InventoryProvider>()
+                      .deleteWarehouse(warehouses[i].name),
+                ),
               ),
             ),
       floatingActionButton: FloatingActionButton(
@@ -56,8 +63,10 @@ class WarehousesListScreen extends StatelessWidget {
               child: const Text('إلغاء')),
           FilledButton(
             onPressed: () {
-              context.read<AppProvider>().addWarehouse(
-                    Warehouse(name: nameCtrl.text.trim(), location: locCtrl.text.trim()),
+              context.read<InventoryProvider>().addWarehouse(
+                    Warehouse(
+                        name: nameCtrl.text.trim(),
+                        location: locCtrl.text.trim()),
                   );
               Navigator.pop(context);
             },
