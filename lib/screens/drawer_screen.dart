@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/app_provider.dart';
+import '../providers/navigation_provider.dart';   // ← NavigationProvider
 import '../widgets/sidebar_widget.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../models/sidebar_node.dart';
+import '../models/app_screen.dart';
 
 /// ---------------------------------------------------------------
 /// شجرة القائمة الجانبية
 /// ---------------------------------------------------------------
-/// كل عنصر له شاشة مخصصة عبر `screen: AppScreen.xxx`.
-/// العناصر التي لم تُنفَّذ شاشتها بعد تفتح `ComingSoonScreen` عبر
-/// `screen_router.dart` — لكنها مفعّلة وقابلة للنقر.
 List<SidebarNode> buildSidebarTree(L10n l10n) {
   return [
     // 🏠 لوحة التحكم
@@ -443,14 +441,14 @@ class AppSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
+    final nav = context.watch<NavigationProvider>();   // ← NavigationProvider
     final l10n = L10n.of(context);
     final tree = buildSidebarTree(l10n);
 
     return SidebarWidget(
       nodes: tree,
-      selectedScreen: provider.currentScreen,
-      onItemSelected: (screen) => provider.navigateTo(screen),
+      selectedScreen: nav.currentScreen,
+      onItemSelected: (screen) => nav.navigateTo(screen),
     );
   }
 }
@@ -463,7 +461,7 @@ class AppDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
+    final nav = context.watch<NavigationProvider>();   // ← NavigationProvider
     final l10n = L10n.of(context);
     final tree = buildSidebarTree(l10n);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -504,10 +502,10 @@ class AppDrawer extends StatelessWidget {
             Expanded(
               child: SidebarWidget(
                 nodes: tree,
-                selectedScreen: provider.currentScreen,
+                selectedScreen: nav.currentScreen,
                 showHeader: false,
                 onItemSelected: (screen) {
-                  provider.navigateTo(screen);
+                  nav.navigateTo(screen);            // ← NavigationProvider
                   Navigator.pop(context);
                 },
               ),
