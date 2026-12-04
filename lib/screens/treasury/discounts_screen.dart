@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/sales_provider.dart';
+import '../../models/treasury_models.dart';
 import '../../theme/app_theme.dart';
 
 class DiscountsScreen extends StatelessWidget {
@@ -9,7 +10,7 @@ class DiscountsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final discounts = context.watch<AppProvider>().discounts;
+    final discounts = context.watch<SalesProvider>().discounts;
     return Scaffold(
       body: discounts.isEmpty
           ? const Center(child: Text('لا توجد خصومات'))
@@ -21,6 +22,11 @@ class DiscountsScreen extends StatelessWidget {
                 leading: const Icon(Icons.percent, color: AppColors.primary),
                 title: Text(discounts[i].name),
                 subtitle: Text('النسبة: ${discounts[i].percent}%'),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  onPressed: () =>
+                      context.read<SalesProvider>().deleteDiscount(i),
+                ),
               ),
             ),
       floatingActionButton: FloatingActionButton(
@@ -56,7 +62,7 @@ class DiscountsScreen extends StatelessWidget {
               child: const Text('إلغاء')),
           FilledButton(
             onPressed: () {
-              context.read<AppProvider>().addDiscount(
+              context.read<SalesProvider>().addDiscount(
                     Discount(
                       name: nameCtrl.text.trim(),
                       percent: double.tryParse(pctCtrl.text) ?? 0,
