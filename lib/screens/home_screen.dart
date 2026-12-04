@@ -37,6 +37,25 @@ import 'purchases/purchase_invoices_list_screen.dart';
 import 'purchases/purchase_invoice_new_screen.dart';
 import 'purchases/purchase_documents_list_screen.dart';
 
+// أضف هذه الاستيرادات
+import 'inventory/items_list_screen.dart';
+import 'inventory/item_groups_screen.dart';
+import 'inventory/units_screen.dart';
+import 'inventory/warehouses_list_screen.dart';
+import 'inventory/stock_transfer_screen.dart';
+import 'inventory/stock_balance_screen.dart';
+import 'inventory/stock_adjustment_screen.dart';
+import 'inventory/stock_damage_screen.dart';
+
+import 'treasury/receipt_vouchers_screen.dart';
+import 'treasury/payment_vouchers_screen.dart';
+import 'treasury/payment_methods_screen.dart';
+import 'treasury/cashboxes_screen.dart';
+import 'treasury/bank_accounts_screen.dart';
+import 'treasury/cheques_screen.dart';
+import 'treasury/bank_reconciliation_screen.dart';
+import 'treasury/discounts_screen.dart';
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -276,7 +295,7 @@ class HomeScreen extends StatelessWidget {
       case AppScreen.customersList:
         return const CustomersListScreen();
       case AppScreen.discounts:
-        return const _ComingSoon(title: 'الخصومات والأسعار الخاصة', icon: Icons.percent);
+        return const DiscountsScreen();
 
       // ── المشتريات ─────────────────────────────────────────
       case AppScreen.purchaseInvoiceNew:
@@ -292,41 +311,41 @@ case AppScreen.suppliersList:
 
       // ── المخزون ───────────────────────────────────────────
       case AppScreen.itemsList:
-        return const _ComingSoon(title: 'قائمة الأصناف', icon: Icons.list);
+        return const ItemsListScreen();
       case AppScreen.itemGroups:
-        return const _ComingSoon(title: 'مجموعات الأصناف', icon: Icons.folder_outlined);
+        return const ItemGroupsScreen();
       case AppScreen.units:
-        return const _ComingSoon(title: 'وحدات القياس', icon: Icons.straighten);
+        return const UnitsScreen();
       case AppScreen.warehousesList:
-        return const _ComingSoon(title: 'قائمة المخازن', icon: Icons.list);
+        return const WarehousesListScreen();
       case AppScreen.stockTransfer:
-        return const _ComingSoon(title: 'تحويل بين المخازن', icon: Icons.swap_horiz);
+        return const StockTransferScreen();
       case AppScreen.stockBalance:
-        return const _ComingSoon(title: 'رصيد المخزون', icon: Icons.inventory);
+        return const StockBalanceScreen();
       case AppScreen.stockAdjustment:
-        return const _ComingSoon(title: 'تسوية المخزون / الجرد', icon: Icons.tune);
+        return const StockAdjustmentScreen();
       case AppScreen.stockDamage:
-        return const _ComingSoon(title: 'التالف والهالك', icon: Icons.delete_outline);
+        return const StockDamageScreen();
 
       // ── الخزينة والبنوك ───────────────────────────────────
       case AppScreen.receiptVouchers:
-        return const _ComingSoon(title: 'سندات القبض', icon: Icons.call_received);
+        return const ReceiptVouchersScreen();
       case AppScreen.paymentVouchers:
-        return const _ComingSoon(title: 'سندات الصرف', icon: Icons.call_made);
+        return const PaymentVouchersScreen();
       case AppScreen.paymentMethods:
-        return const _ComingSoon(title: 'طرق الدفع', icon: Icons.payment);
+        return const PaymentMethodsScreen();
       case AppScreen.cashboxes:
-        return const _ComingSoon(title: 'الخزائن', icon: Icons.savings_outlined);
+        return const CashboxesScreen();
       case AppScreen.bankAccounts:
-        return const _ComingSoon(title: 'الحسابات البنكية', icon: Icons.account_balance);
+        return const BankAccountsScreen();
       case AppScreen.chequesIn:
-        return const _ComingSoon(title: 'شيكات واردة', icon: Icons.south_west);
+        return const ChequesScreen(filter: ChequeFilter.incoming);
       case AppScreen.chequesOut:
-        return const _ComingSoon(title: 'شيكات صادرة', icon: Icons.north_east);
+        return const ChequesScreen(filter: ChequeFilter.outgoing);
       case AppScreen.chequesDue:
-        return const _ComingSoon(title: 'شيكات مستحقة', icon: Icons.schedule);
+        return const ChequesScreen(filter: ChequeFilter.due);
       case AppScreen.bankReconciliation:
-        return const _ComingSoon(title: 'التسويات البنكية', icon: Icons.fact_check_outlined);
+        return const BankReconciliationScreen();
     }
   }
 
