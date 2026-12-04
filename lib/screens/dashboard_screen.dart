@@ -10,6 +10,7 @@ import '../widgets/empty_state.dart';
 import '../theme/app_theme.dart';
 import '../models/resource.dart';
 import '../models/rule.dart';
+import '../models/app_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
