@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/app_provider.dart';
+import '../providers/navigation_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../models/sidebar_node.dart';
+
+// ── شاشات أساسية ──────────────────────────────────────
 import 'dashboard_screen.dart';
 import 'resources_screen.dart';
 import 'transactions_screen.dart';
@@ -15,6 +17,8 @@ import 'help_screen.dart';
 import 'add_entry_screen.dart';
 import 'ai_assistant_screen.dart';
 import 'drawer_screen.dart';
+
+// ── المحاسبة ──────────────────────────────────────────
 import 'accounting/general_ledger_screen.dart';
 import 'accounting/chart_of_accounts_screen.dart';
 import 'accounting/journal_entry_new_screen.dart';
@@ -26,18 +30,22 @@ import 'accounting/cash_flow_screen.dart';
 import 'accounting/opening_balances_screen.dart';
 import 'accounting/cost_centers_screen.dart';
 import 'accounting/recurring_journal_form_screen.dart';
+
+// ── المبيعات ──────────────────────────────────────────
 import 'sales/customers_list_screen.dart';
 import 'sales/sales_invoice_new_screen.dart';
 import 'sales/sales_invoices_list_screen.dart';
 import 'sales/sales_documents_list_screen.dart';
 import '../models/sales_document.dart';
+
+// ── المشتريات ─────────────────────────────────────────
 import '../models/purchase_document.dart';
 import 'purchases/suppliers_list_screen.dart';
 import 'purchases/purchase_invoices_list_screen.dart';
 import 'purchases/purchase_invoice_new_screen.dart';
 import 'purchases/purchase_documents_list_screen.dart';
 
-// أضف هذه الاستيرادات
+// ── المخزون ───────────────────────────────────────────
 import 'inventory/items_list_screen.dart';
 import 'inventory/item_groups_screen.dart';
 import 'inventory/units_screen.dart';
@@ -47,6 +55,7 @@ import 'inventory/stock_balance_screen.dart';
 import 'inventory/stock_adjustment_screen.dart';
 import 'inventory/stock_damage_screen.dart';
 
+// ── الخزينة والبنوك ───────────────────────────────────
 import 'treasury/receipt_vouchers_screen.dart';
 import 'treasury/payment_vouchers_screen.dart';
 import 'treasury/payment_methods_screen.dart';
@@ -61,7 +70,8 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
+    // ✅ التنقل فقط عبر NavigationProvider
+    final nav = context.watch<NavigationProvider>();
     final width = MediaQuery.of(context).size.width;
     final isWide = width >= 700;
 
@@ -70,7 +80,7 @@ class HomeScreen extends StatelessWidget {
         body: Row(
           children: [
             const AppSidebar(),
-            Expanded(child: _buildContent(provider.currentScreen)),
+            Expanded(child: _buildContent(nav.currentScreen)),
           ],
         ),
         floatingActionButton: _buildFabColumn(context),
@@ -81,7 +91,7 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       drawer: const AppDrawer(),
 
-      // ✅ زر القائمة في مكانه الطبيعي أعلى الشاشة + زر المساعد الذكي يميناً
+      // ✅ زر القائمة أعلى الشاشة + زر المساعد الذكي يميناً
       appBar: AppBar(
         leading: Builder(
           builder: (ctx) => IconButton(
@@ -90,7 +100,7 @@ class HomeScreen extends StatelessWidget {
             onPressed: () => Scaffold.of(ctx).openDrawer(),
           ),
         ),
-        title: Text(_screenTitle(provider.currentScreen)),
+        title: Text(_screenTitle(nav.currentScreen)),
         centerTitle: false,
         actions: [
           IconButton(
@@ -106,8 +116,8 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
 
-      body: _buildContent(provider.currentScreen),
-      bottomNavigationBar: _BottomNav(provider: provider),
+      body: _buildContent(nav.currentScreen),
+      bottomNavigationBar: const _BottomNav(),
 
       // ✅ زر الإضافة جزء من القائمة السفلية عبر الفتحة (notch)
       floatingActionButton: FloatingActionButton(
@@ -241,7 +251,7 @@ class HomeScreen extends StatelessWidget {
   // ---------------- محتوى الشاشات ----------------
   Widget _buildContent(AppScreen screen) {
     switch (screen) {
-      // ── شاشات جاهزة ───────────────────────────────────────
+      // ── شاشات أساسية ──────────────────────────────────────
       case AppScreen.dashboard:
         return const DashboardScreen();
       case AppScreen.resources:
@@ -299,15 +309,17 @@ class HomeScreen extends StatelessWidget {
 
       // ── المشتريات ─────────────────────────────────────────
       case AppScreen.purchaseInvoiceNew:
-  return const PurchaseInvoiceNewScreen();
-case AppScreen.purchaseInvoicesList:
-  return const PurchaseInvoicesListScreen();
-case AppScreen.purchaseReturns:
-  return const PurchaseDocumentsListScreen(type: PurchaseDocType.purchaseReturn);
-case AppScreen.purchaseOrders:
-  return const PurchaseDocumentsListScreen(type: PurchaseDocType.purchaseOrder);
-case AppScreen.suppliersList:
-  return const SuppliersListScreen();
+        return const PurchaseInvoiceNewScreen();
+      case AppScreen.purchaseInvoicesList:
+        return const PurchaseInvoicesListScreen();
+      case AppScreen.purchaseReturns:
+        return const PurchaseDocumentsListScreen(
+            type: PurchaseDocType.purchaseReturn);
+      case AppScreen.purchaseOrders:
+        return const PurchaseDocumentsListScreen(
+            type: PurchaseDocType.purchaseOrder);
+      case AppScreen.suppliersList:
+        return const SuppliersListScreen();
 
       // ── المخزون ───────────────────────────────────────────
       case AppScreen.itemsList:
@@ -389,11 +401,12 @@ case AppScreen.suppliersList:
 
 // ---------------- BottomNav ----------------
 class _BottomNav extends StatelessWidget {
-  final AppProvider provider;
-  const _BottomNav({required this.provider});
+  const _BottomNav({super.key});
 
   @override
   Widget build(BuildContext context) {
+    // ✅ يستخدم NavigationProvider مباشرة
+    final nav = context.watch<NavigationProvider>();
     final l10n = L10n.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -412,15 +425,15 @@ class _BottomNav extends StatelessWidget {
               context,
               icon: Icons.dashboard_rounded,
               label: l10n.dashboard,
-              selected: provider.currentScreen == AppScreen.dashboard,
-              onTap: () => provider.navigateTo(AppScreen.dashboard),
+              selected: nav.currentScreen == AppScreen.dashboard,
+              onTap: () => nav.navigateTo(AppScreen.dashboard),
             ),
             _navItem(
               context,
               icon: Icons.receipt_long_rounded,
               label: 'المعاملات',
-              selected: provider.currentScreen == AppScreen.transactions,
-              onTap: () => provider.navigateTo(AppScreen.transactions),
+              selected: nav.currentScreen == AppScreen.transactions,
+              onTap: () => nav.navigateTo(AppScreen.transactions),
             ),
 
             // ✅ فراغ في المنتصف للفتحة (عرض ≈ قطر الزر + notchMargin*2)
@@ -430,15 +443,15 @@ class _BottomNav extends StatelessWidget {
               context,
               icon: Icons.inventory_2_rounded,
               label: l10n.resources,
-              selected: provider.currentScreen == AppScreen.resources,
-              onTap: () => provider.navigateTo(AppScreen.resources),
+              selected: nav.currentScreen == AppScreen.resources,
+              onTap: () => nav.navigateTo(AppScreen.resources),
             ),
             _navItem(
               context,
               icon: Icons.settings_rounded,
               label: l10n.settings,
-              selected: provider.currentScreen == AppScreen.settings,
-              onTap: () => provider.navigateTo(AppScreen.settings),
+              selected: nav.currentScreen == AppScreen.settings,
+              onTap: () => nav.navigateTo(AppScreen.settings),
             ),
           ],
         ),
@@ -472,47 +485,6 @@ class _BottomNav extends StatelessWidget {
               label,
               style: TextStyle(fontSize: 10, color: color),
               overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------- Placeholder للشاشات قيد التطوير ----------------
-class _ComingSoon extends StatelessWidget {
-  final String title;
-  final IconData icon;
-
-  const _ComingSoon({required this.title, required this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 80,
-              color: Theme.of(context).colorScheme.primary.withOpacity(0.7),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineSmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'هذه الشاشة قيد التطوير',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-              textAlign: TextAlign.center,
             ),
           ],
         ),
