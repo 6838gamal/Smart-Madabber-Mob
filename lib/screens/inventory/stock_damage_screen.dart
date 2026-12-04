@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
-import '../../theme/app_theme.dart';
+import '../../providers/inventory_provider.dart';
+import '../../models/inventory_models.dart';
 
 class StockDamageScreen extends StatefulWidget {
   const StockDamageScreen({super.key});
@@ -17,8 +17,10 @@ class _StockDamageScreenState extends State<StockDamageScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = context.watch<AppProvider>().items;
-    final damages = context.watch<AppProvider>().damages;
+    final provider = context.watch<InventoryProvider>();
+    final items = provider.items;
+    final damages = provider.damages;
+
     return Scaffold(
       body: Column(
         children: [
@@ -50,7 +52,7 @@ class _StockDamageScreenState extends State<StockDamageScreen> {
                 FilledButton.icon(
                   onPressed: () {
                     if (_item == null) return;
-                    context.read<AppProvider>().addDamage(
+                    context.read<InventoryProvider>().addDamage(
                           itemId: _item!.id,
                           qty: double.tryParse(_qtyCtrl.text) ?? 0,
                           note: _noteCtrl.text.trim(),
@@ -67,15 +69,18 @@ class _StockDamageScreenState extends State<StockDamageScreen> {
           ),
           const Divider(),
           Expanded(
-            child: ListView.builder(
-              itemCount: damages.length,
-              itemBuilder: (_, i) => ListTile(
-                leading: const Icon(Icons.warning_amber, color: Colors.orange),
-                title: Text(damages[i].itemName),
-                subtitle: Text(damages[i].note),
-                trailing: Text('${damages[i].qty}'),
-              ),
-            ),
+            child: damages.isEmpty
+                ? const Center(child: Text('لا توجد توالف مسجلة'))
+                : ListView.builder(
+                    itemCount: damages.length,
+                    itemBuilder: (_, i) => ListTile(
+                      leading: const Icon(Icons.warning_amber,
+                          color: Colors.orange),
+                      title: Text(damages[i].itemName),
+                      subtitle: Text(damages[i].note),
+                      trailing: Text('${damages[i].qty}'),
+                    ),
+                  ),
           ),
         ],
       ),
