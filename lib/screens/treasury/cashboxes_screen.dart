@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../providers/app_provider.dart';
+import '../../providers/treasury_provider.dart';
+import '../../models/treasury_models.dart';
 import '../../theme/app_theme.dart';
 
 class CashboxesScreen extends StatelessWidget {
@@ -9,7 +10,7 @@ class CashboxesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final boxes = context.watch<AppProvider>().cashboxes;
+    final boxes = context.watch<TreasuryProvider>().cashboxes;
     return Scaffold(
       body: boxes.isEmpty
           ? const Center(child: Text('لا توجد خزائن'))
@@ -23,6 +24,9 @@ class CashboxesScreen extends StatelessWidget {
                 title: Text(boxes[i].name),
                 trailing: Text('${boxes[i].balance.toStringAsFixed(2)}',
                     style: const TextStyle(fontWeight: FontWeight.bold)),
+                onLongPress: () => context
+                    .read<TreasuryProvider>()
+                    .deleteCashbox(boxes[i].name),
               ),
             ),
       floatingActionButton: FloatingActionButton(
@@ -49,7 +53,8 @@ class CashboxesScreen extends StatelessWidget {
             TextField(
                 controller: balCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'الرصيد الافتتاحي')),
+                decoration:
+                    const InputDecoration(labelText: 'الرصيد الافتتاحي')),
           ],
         ),
         actions: [
@@ -58,7 +63,7 @@ class CashboxesScreen extends StatelessWidget {
               child: const Text('إلغاء')),
           FilledButton(
             onPressed: () {
-              context.read<AppProvider>().addCashbox(
+              context.read<TreasuryProvider>().addCashbox(
                     Cashbox(
                       name: nameCtrl.text.trim(),
                       balance: double.tryParse(balCtrl.text) ?? 0,
