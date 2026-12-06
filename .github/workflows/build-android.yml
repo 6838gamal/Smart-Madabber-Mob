@@ -1,4 +1,4 @@
-name: Smart Madabber Build APK
+name: Smart Madabber Build APK release
 
 on:
   workflow_dispatch:
