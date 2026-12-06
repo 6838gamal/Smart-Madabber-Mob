@@ -7,7 +7,7 @@ import '../models/import_result_model.dart';
 import '../models/journal_entry.dart';
 import '../services/entry_import_service.dart';
 import '../services/entry_excel_service.dart';
-import '../services/storage_service.dart'; // عدّل المسار حسب مشروعك
+import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import 'import_review_screen.dart';
 
@@ -42,7 +42,8 @@ class AddEntryScreen extends StatefulWidget {
 class _AddEntryScreenState extends State<AddEntryScreen> {
   final _formKey = GlobalKey<FormState>();
   final _referenceController = TextEditingController();
-  final _notesController = TextEditingController();
+  final _descriptionController = TextEditingController(); // ✅ وصف القيد (مطلوب)
+  final _notesController = TextEditingController();       // ✅ ملاحظات (اختياري)
   final _importService = EntryImportService();
   final _excelService = EntryExcelService();
   DateTime _selectedDate = DateTime.now();
@@ -64,6 +65,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   @override
   void dispose() {
     _referenceController.dispose();
+    _descriptionController.dispose();
     _notesController.dispose();
     for (final l in _lines) {
       l.dispose();
@@ -130,17 +132,36 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       return;
     }
 
+    // ✅ وصف القيد مطلوب في النموذج
+    final desc = _descriptionController.text.trim();
+    if (desc.isEmpty) {
+      _showError('يرجى إدخال وصف القيد');
+      return;
+    }
+
+    // ✅ رقم القيد مطلوب في النموذج (reference غير nullable)
+    final ref = _referenceController.text.trim();
+    if (ref.isEmpty) {
+      _showError('يرجى إدخال رقم المرجع (رقم القيد)');
+      return;
+    }
+
     setState(() => _saving = true);
     try {
+      final notesText = _notesController.text.trim();
+
       final entry = JournalEntry(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
+        reference: ref,
         date: _selectedDate,
-        reference: _referenceController.text.trim(),
-        notes: _notesController.text.trim(),
+        description: desc,
+        notes: notesText.isEmpty ? null : notesText, // ✅ اختياري
         lines: validLines
-            .map((l) => JournalEntryLine(
-                  account: l.accountController.text,
-                  description: l.descriptionController.text,
+            .map((l) => JournalLine(
+                  accountId: l.accountController.text, // ✅ accountId
+                  description: l.descriptionController.text.trim().isEmpty
+                      ? null
+                      : l.descriptionController.text.trim(),
                   debit: l.debit,
                   credit: l.credit,
                 ))
@@ -300,9 +321,21 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
             TextFormField(
               controller: _referenceController,
               decoration: const InputDecoration(
-                labelText: 'رقم المرجع (اختياري)',
+                labelText: 'رقم المرجع',
                 prefixIcon: Icon(Icons.tag),
               ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'رقم المرجع مطلوب' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _descriptionController,
+              decoration: const InputDecoration(
+                labelText: 'وصف القيد',
+                prefixIcon: Icon(Icons.subject),
+              ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'وصف القيد مطلوب' : null,
             ),
             const SizedBox(height: 12),
             InkWell(
