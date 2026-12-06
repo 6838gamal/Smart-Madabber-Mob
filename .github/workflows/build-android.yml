@@ -21,6 +21,17 @@ jobs:
       - name: Remove stale pubspec.lock
         run: rm -f pubspec.lock
 
+      - name: Debug - find record_android
+        run: |
+          echo "=== pubspec.yaml ==="
+          cat pubspec.yaml || true
+          echo "=== pubspec_mobile.yaml ==="
+          cat pubspec_mobile.yaml || true
+          echo "=== grep record ==="
+          grep -rn "record" pubspec*.yaml || true
+          echo "=== pubspec.lock ==="
+          cat pubspec.lock 2>/dev/null | grep -A2 record || echo "no lock"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
