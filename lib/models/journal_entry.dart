@@ -57,6 +57,7 @@ class JournalEntry {
   final DateTime date;
   final String description;
   final List<JournalLine> lines;
+  final String? notes;      // ✅ اختياري
 
   const JournalEntry({
     required this.id,
@@ -64,22 +65,21 @@ class JournalEntry {
     required this.date,
     required this.description,
     required this.lines,
+    this.notes,
   });
 
-  double get totalDebit =>
-      lines.fold(0.0, (s, l) => s + l.debit);
+  double get totalDebit => lines.fold(0.0, (s, l) => s + l.debit);
 
-  double get totalCredit =>
-      lines.fold(0.0, (s, l) => s + l.credit);
+  double get totalCredit => lines.fold(0.0, (s, l) => s + l.credit);
 
-  bool get isBalanced =>
-      (totalDebit - totalCredit).abs() < 0.001;
+  bool get isBalanced => (totalDebit - totalCredit).abs() < 0.001;
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'reference': reference,
         'date': date.toIso8601String(),
         'description': description,
+        'notes': notes,
         'lines': lines.map((l) => l.toJson()).toList(),
       };
 
@@ -88,6 +88,7 @@ class JournalEntry {
         reference: j['reference'] as String,
         date: DateTime.parse(j['date'] as String),
         description: j['description'] as String,
+        notes: j['notes'] as String?,
         lines: (j['lines'] as List)
             .map((e) => JournalLine.fromJson(e as Map<String, dynamic>))
             .toList(),
