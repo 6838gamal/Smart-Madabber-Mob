@@ -38,6 +38,9 @@ class AppProvider extends ChangeNotifier {
   String _currency = 'YER_NEW';
   String _language = 'ar';
 
+  // ── مجلد حفظ Excel ─────────────────────────────────────────
+  String? _exportFolder;
+
   // ── Getters ────────────────────────────────────────────────
   List<Resource> get resources => List.unmodifiable(_resources);
   List<Transaction> get transactions => List.unmodifiable(_transactions);
@@ -56,6 +59,9 @@ class AppProvider extends ChangeNotifier {
   String get currency => _currency;
   String get language => _language;
   bool get isArabic => _language == 'ar';
+
+  // ✅ مجلد حفظ Excel
+  String? get exportFolder => _exportFolder;
 
   List<Insight> get activeInsights =>
       _insights.where((i) => i.isActive).toList()
@@ -117,9 +123,16 @@ class AppProvider extends ChangeNotifier {
       _insights = await _storage.loadInsights();
     }
 
+    // ✅ تحميل القيود المحفوظة ومجلد التصدير
+    _journalEntries = await _storage.loadJournalEntries();
+    _exportFolder = await _storage.loadExportFolder();
+
     if (_accounts.isEmpty) {
       _accounts = seedAccounts;
-      _journalEntries = buildSeedJournalEntries();
+      // لا نضيف القيود التجريبية إن وُجدت قيود محفوظة بالفعل
+      if (_journalEntries.isEmpty) {
+        _journalEntries = buildSeedJournalEntries();
+      }
     }
 
     final settings = await _storage.loadSettings();
@@ -167,6 +180,13 @@ class AppProvider extends ChangeNotifier {
       'currency': _currency,
       'language': _language,
     });
+  }
+
+  // ── Export Folder (مجلد حفظ Excel) ✅ ─────────────────────
+  Future<void> setExportFolder(String? path) async {
+    _exportFolder = path;
+    await _storage.saveExportFolder(path);
+    notifyListeners();
   }
 
   // ── Navigation ────────────────────────────────────────────
@@ -532,11 +552,13 @@ class AppProvider extends ChangeNotifier {
       throw ArgumentError('القيد غير متوازن: مجموع المدين ≠ مجموع الدائن');
     }
     _journalEntries = [entry, ..._journalEntries];
+    await _storage.saveJournalEntries(_journalEntries);
     notifyListeners();
   }
 
   Future<void> deleteJournalEntry(String id) async {
     _journalEntries = _journalEntries.where((e) => e.id != id).toList();
+    await _storage.saveJournalEntries(_journalEntries);
     notifyListeners();
   }
 
@@ -652,6 +674,7 @@ class AppProvider extends ChangeNotifier {
     );
 
     _journalEntries = [entry, ..._journalEntries];
+    await _storage.saveJournalEntries(_journalEntries);
     notifyListeners();
   }
 
@@ -799,6 +822,7 @@ class AppProvider extends ChangeNotifier {
     _recurringJournals = _recurringJournals
         .map((x) => x.id == r.id ? x.copyWith(lastGenerated: last) : x)
         .toList();
+    await _storage.saveJournalEntries(_journalEntries);
     notifyListeners();
     return generated.length;
   }
