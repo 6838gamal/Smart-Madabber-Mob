@@ -13,10 +13,21 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 
-// ✅ 1) حقن flutter extension في كل المشاريع الفرعية قبل التقييم
+// ✅ ضبط compileSdkVersion قبل التقييم باستخدام plugins.withId
 subprojects {
-    if (project.extensions.findByName("flutter") == null) {
-        project.extensions.create("flutter", FlutterExtension::class.java)
+    plugins.withId("com.android.library") {
+        extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
+            if (compileSdk == null) {
+                compileSdk = 36
+            }
+        }
+    }
+    plugins.withId("com.android.application") {
+        extensions.configure<com.android.build.gradle.AppExtension>("android") {
+            if (compileSdkVersion == null) {
+                compileSdkVersion(36)
+            }
+        }
     }
 }
 
@@ -24,30 +35,6 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
-// ✅ 2) ضمان compileSdkVersion + minSdk + targetSdk بعد التقييم
-subprojects {
-    project.afterEvaluate {
-        val androidExt = project.extensions.findByName("android")
-        if (androidExt is com.android.build.gradle.BaseExtension) {
-            if (androidExt.compileSdkVersion == null) {
-                androidExt.compileSdkVersion(35)
-            }
-            androidExt.defaultConfig?.let { dc ->
-                if (dc.minSdkVersion == null) dc.minSdkVersion(21)
-                if (dc.targetSdkVersion == null) dc.targetSdkVersion(35)
-            }
-        }
-    }
-}
-
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
-}
-
-// ✅ 3) تعريف FlutterExtension يدوياً (بدل الاعتماد على flutter.gradle)
-open class FlutterExtension {
-    val compileSdkVersion: Int = 35
-    val minSdkVersion: Int = 21
-    val targetSdkVersion: Int = 35
-    val ndkVersion: String = "26.1.10909125"
 }
