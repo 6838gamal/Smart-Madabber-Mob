@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/app_provider.dart';
 import '../../models/account.dart';
 import '../../models/journal_entry.dart';
+import '../../services/entry_excel_service.dart';   // ✅ جديد
 import '../../theme/app_theme.dart';
 
 class JournalEntryNewScreen extends StatefulWidget {
@@ -17,6 +19,7 @@ class _JournalEntryNewScreenState extends State<JournalEntryNewScreen> {
   final _formKey = GlobalKey<FormState>();
   final _referenceCtrl = TextEditingController();
   final _descriptionCtrl = TextEditingController();
+  final _excelService = EntryExcelService();   // ✅ جديد
 
   DateTime _date = DateTime.now();
   final List<_EntryLineDraft> _lines = [];
@@ -180,7 +183,6 @@ class _JournalEntryNewScreenState extends State<JournalEntryNewScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            // رأس الأعمدة (للعرض فقط)
             _buildLinesHeader(isDark),
             const Divider(height: 1),
             for (int i = 0; i < _lines.length; i++)
@@ -221,7 +223,6 @@ class _JournalEntryNewScreenState extends State<JournalEntryNewScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // الحساب
           Expanded(
             flex: 4,
             child: InkWell(
@@ -233,7 +234,6 @@ class _JournalEntryNewScreenState extends State<JournalEntryNewScreen> {
                   isDense: true,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                  errorText: line.account == null ? null : null,
                 ),
                 child: Text(
                   line.account == null
@@ -249,12 +249,12 @@ class _JournalEntryNewScreenState extends State<JournalEntryNewScreen> {
             ),
           ),
           const SizedBox(width: 4),
-          // مدين
           Expanded(
             flex: 2,
             child: TextFormField(
               initialValue: line.debit == 0 ? '' : line.debit.toString(),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               textAlign: TextAlign.end,
               decoration: const InputDecoration(
                 hintText: '0',
@@ -267,19 +267,18 @@ class _JournalEntryNewScreenState extends State<JournalEntryNewScreen> {
                 final val = double.tryParse(v) ?? 0;
                 setState(() {
                   line.debit = val;
-                  // لا يمكن إدخال مدين ودائن معاً
                   if (val > 0) line.credit = 0;
                 });
               },
             ),
           ),
           const SizedBox(width: 4),
-          // دائن
           Expanded(
             flex: 2,
             child: TextFormField(
               initialValue: line.credit == 0 ? '' : line.credit.toString(),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               textAlign: TextAlign.end,
               decoration: const InputDecoration(
                 hintText: '0',
@@ -297,7 +296,6 @@ class _JournalEntryNewScreenState extends State<JournalEntryNewScreen> {
               },
             ),
           ),
-          // حذف السطر
           SizedBox(
             width: 32,
             child: IconButton(
@@ -404,7 +402,7 @@ class _JournalEntryNewScreenState extends State<JournalEntryNewScreen> {
     );
   }
 
-  // ── Bottom Bar: حفظ ───────────────────────────────────────
+  // ── Bottom Bar ────────────────────────────────────────────
   Widget _buildBottomBar(
     BuildContext context,
     AppProvider provider,
@@ -461,7 +459,6 @@ class _JournalEntryNewScreenState extends State<JournalEntryNewScreen> {
   }
 
   Future<void> _pickAccount(int index, AppProvider provider) async {
-    // الحسابات القابلة للترحيل فقط (الورقية)
     final accounts = provider.leafAccounts
         .where((a) => a.isActive)
         .toList();
@@ -521,7 +518,25 @@ class _JournalEntryNewScreenState extends State<JournalEntryNewScreen> {
     );
 
     try {
+      // 1) حفظ JSON عبر AppProvider
       await provider.addJournalEntry(entry);
+
+      // 2) حفظ Excel (فقط على المنصات الأصلية — غير الويب)
+      if (!kIsWeb) {
+        try {
+          // خريطة: id الحساب → "code — name"
+          final labels = <String, String>{
+            for (final l in _lines)
+              if (l.account != null)
+                l.account!.id: '${l.account!.code} — ${l.account!.name}',
+          };
+          await _excelService.appendEntry(entry, accountLabels: labels);
+        } catch (e) {
+          debugPrint('⚠️ فشل حفظ Excel: $e');
+          // لا نُفشل الحفظ الأساسي بسبب Excel
+        }
+      }
+
       if (!mounted) return;
       _snack('تم حفظ القيد بنجاح');
       Navigator.pop(context);
