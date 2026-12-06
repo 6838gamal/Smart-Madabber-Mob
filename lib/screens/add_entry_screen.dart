@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/import_result_model.dart';
+import '../models/journal_entry.dart';
 import '../services/entry_import_service.dart';
+import '../services/entry_excel_service.dart';
+import '../services/storage_service.dart'; // عدّل المسار حسب مشروعك
 import '../theme/app_theme.dart';
 import 'import_review_screen.dart';
 
@@ -29,7 +32,9 @@ class _EntryLine {
 }
 
 class AddEntryScreen extends StatefulWidget {
-  const AddEntryScreen({super.key});
+  const AddEntryScreen({super.key, required this.storage});
+  final StorageService storage;
+
   @override
   State<AddEntryScreen> createState() => _AddEntryScreenState();
 }
@@ -39,8 +44,10 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   final _referenceController = TextEditingController();
   final _notesController = TextEditingController();
   final _importService = EntryImportService();
+  final _excelService = EntryExcelService();
   DateTime _selectedDate = DateTime.now();
   final List<_EntryLine> _lines = [_EntryLine(), _EntryLine()];
+  bool _saving = false;
 
   final List<Map<String, dynamic>> _accounts = const [
     {'code': '1000', 'name': 'الصندوق'},
@@ -96,11 +103,14 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
   void _showError(String msg) => ScaffoldMessenger.of(context)
       .showSnackBar(SnackBar(content: Text(msg), backgroundColor: Colors.red));
 
-  void _saveEntry() {
+  Future<void> _saveEntry() async {
+    if (_saving) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
+
     final validLines = _lines
         .where((l) => !l.isEmpty && l.accountController.text.isNotEmpty)
         .toList();
+
     if (validLines.length < 2) {
       _showError('يجب إدخال سطرين على الأقل مع تحديد الحساب');
       return;
@@ -119,12 +129,44 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       _showError('القيد غير متوازن — الفرق: ${_difference.toStringAsFixed(2)}');
       return;
     }
-    // TODO: حفظ في قاعدة البيانات
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('تم حفظ القيد بنجاح'), backgroundColor: Colors.green),
-    );
-    Navigator.of(context).pop(true);
+
+    setState(() => _saving = true);
+    try {
+      final entry = JournalEntry(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        date: _selectedDate,
+        reference: _referenceController.text.trim(),
+        notes: _notesController.text.trim(),
+        lines: validLines
+            .map((l) => JournalEntryLine(
+                  account: l.accountController.text,
+                  description: l.descriptionController.text,
+                  debit: l.debit,
+                  credit: l.credit,
+                ))
+            .toList(),
+      );
+
+      // 1) حفظ JSON داخلي
+      await widget.storage.addJournalEntry(entry);
+
+      // 2) حفظ في ملف Excel بمجلد التطبيق
+      final path = await _excelService.appendEntry(entry);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تم حفظ القيد في:\n$path'),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 4),
+        ),
+      );
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      _showError('فشل الحفظ: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _pickAndAnalyzeImage() async {
@@ -145,8 +187,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     await _runImport(() => _importService.importFile(res.files.single));
   }
 
-  Future<void> _runImport(
-      Future<ImportResultModel> Function() task) async {
+  Future<void> _runImport(Future<ImportResultModel> Function() task) async {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -161,8 +202,7 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
         return;
       }
       final approved = await Navigator.of(context).push<ImportResultModel>(
-        MaterialPageRoute(
-            builder: (_) => ImportReviewScreen(result: result)),
+        MaterialPageRoute(builder: (_) => ImportReviewScreen(result: result)),
       );
       if (approved == null) {
         _showError('تم إلغاء الاستيراد');
@@ -200,8 +240,8 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-            'تم استيراد ${approved.lines.length} سطر — راجع ثم احفظ'),
+        content:
+            Text('تم استيراد ${approved.lines.length} سطر — راجع ثم احفظ'),
         backgroundColor: Colors.green,
       ),
     );
@@ -240,8 +280,14 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
             ],
           ),
           IconButton(
-            onPressed: _saveEntry,
-            icon: const Icon(Icons.save_outlined),
+            onPressed: _saving ? null : _saveEntry,
+            icon: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save_outlined),
             tooltip: 'حفظ',
           ),
         ],
@@ -315,6 +361,11 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                         prefixIcon:
                             Icon(Icons.account_balance_wallet_outlined),
                       ),
+                      value: _accounts
+                              .map((a) => '${a['code']} - ${a['name']}')
+                              .contains(line.accountController.text)
+                          ? line.accountController.text
+                          : null,
                       items: _accounts
                           .map((a) => DropdownMenuItem<String>(
                                 value: '${a['code']} - ${a['name']}',
@@ -345,8 +396,9 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                       Expanded(
                         child: TextFormField(
                           controller: line.debitController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
+                          keyboardType:
+                              const TextInputType.numberWithOptions(
+                                  decimal: true),
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(
                                 RegExp(r'^\d*\.?\d{0,2}')),
@@ -363,8 +415,9 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
                       Expanded(
                         child: TextFormField(
                           controller: line.creditController,
-                          keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true),
+                          keyboardType:
+                              const TextInputType.numberWithOptions(
+                                  decimal: true),
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(
                                 RegExp(r'^\d*\.?\d{0,2}')),
@@ -426,9 +479,16 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
             SizedBox(
               height: 52,
               child: FilledButton.icon(
-                onPressed: _saveEntry,
-                icon: const Icon(Icons.check_circle_outline),
-                label: const Text('حفظ القيد'),
+                onPressed: _saving ? null : _saveEntry,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.check_circle_outline),
+                label: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ القيد'),
               ),
             ),
             const SizedBox(height: 24),
