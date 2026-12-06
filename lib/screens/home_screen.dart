@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/app_screen.dart';
-import '../providers/navigation_provider.dart';   // ← NavigationProvider
+import '../providers/navigation_provider.dart';
+import '../providers/app_provider.dart';        // ✅ لقراءة storage
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
-import 'drawer_screen.dart';                     // ← AppSidebar + AppDrawer
+import 'drawer_screen.dart';
 
 // ── شاشات أساسية ──────────────────────────────────────
 import 'dashboard_screen.dart';
@@ -122,9 +123,13 @@ class HomeScreen extends StatelessWidget {
         foregroundColor: Colors.white,
         tooltip: 'إضافة قيد',
         onPressed: () {
+          // ✅ قراءة storage من AppProvider
+          final storage = context.read<AppProvider>().storage;
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const AddEntryScreen()),
+            MaterialPageRoute(
+              builder: (_) => AddEntryScreen(storage: storage),
+            ),
           );
         },
         child: const Icon(Icons.add, size: 28),
@@ -259,8 +264,14 @@ class HomeScreen extends StatelessWidget {
           foregroundColor: Colors.white,
           tooltip: 'إضافة قيد',
           onPressed: () {
-            Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const AddEntryScreen()));
+            // ✅ قراءة storage من AppProvider
+            final storage = context.read<AppProvider>().storage;
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => AddEntryScreen(storage: storage),
+              ),
+            );
           },
           child: const Icon(Icons.add, size: 28),
         ),
