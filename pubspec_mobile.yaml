@@ -20,16 +20,18 @@ dependencies:
   file_picker: ^8.1.2
   image_picker: ^1.1.2
   csv: ^6.0.0
-  excel: ^4.0.3          # لقراءة xlsx
+  excel: ^4.0.3
   path_provider: ^2.1.4
 
-  
   flutter_tts: ^4.2.0
-  record: ^5.1.2
+  record: ^5.1.2          # ← يبقى كما هو
   audioplayers: ^6.1.0
   permission_handler: ^11.3.1
 
   path: ^1.9.0
+
+dependency_overrides:
+  record_android: ^1.5.3   # ← يستبدل 1.5.2 القديمة
 
 dev_dependencies:
   flutter_test:
