@@ -31,7 +31,7 @@ dependencies:
   path: ^1.9.0
 
 dependency_overrides:
-  record_android: ^1.5.3   # ← يستبدل 1.5.2 القديمة
+  record_android: ^2.0.1   # ← يستبدل 1.5.2 القديمة
 
 dev_dependencies:
   flutter_test:
