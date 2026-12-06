@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/rule.dart';
+import '../services/entry_excel_service.dart';
 import '../theme/app_theme.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -104,6 +106,37 @@ class SettingsScreen extends StatelessWidget {
           ]),
           const SizedBox(height: 16),
 
+          // ── Export / Save Location ──────────────────────────────────────
+          _Section(title: 'حفظ القيود', isDark: isDark, children: [
+            _SettingRow(
+              isDark: isDark,
+              icon: Icons.folder_rounded,
+              title: 'مجلد حفظ ملفات Excel',
+              subtitle: provider.exportFolder == null
+                  ? 'افتراضي (مجلد التطبيق)'
+                  : provider.exportFolder!,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'اختيار مجلد',
+                    icon: const Icon(Icons.folder_open, size: 20),
+                    onPressed: kIsWeb
+                        ? null
+                        : () => _pickFolder(context, provider),
+                  ),
+                  if (provider.exportFolder != null)
+                    IconButton(
+                      tooltip: 'إعادة للافتراضي',
+                      icon: const Icon(Icons.restart_alt, size: 20),
+                      onPressed: () => provider.setExportFolder(null),
+                    ),
+                ],
+              ),
+            ),
+          ]),
+          const SizedBox(height: 16),
+
           // ── Rules Engine ────────────────────────────────────────────────
           _Section(
               title: l10n.rulesEngineLabel,
@@ -142,6 +175,17 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _pickFolder(BuildContext context, AppProvider provider) async {
+  final service = EntryExcelService();
+  final picked = await service.pickTargetFolder();
+  if (picked == null) return;
+  await provider.setExportFolder(picked);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('تم اختيار مجلد الحفظ:\n$picked')),
+  );
 }
 
 class _LanguageSelector extends StatelessWidget {
