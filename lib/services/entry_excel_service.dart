@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:excel/excel.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../models/journal_entry.dart';
@@ -8,18 +9,44 @@ class EntryExcelService {
   static const _fileName = 'entries.xlsx';
   static const _sheetName = 'Entries';
 
-  Future<Directory> _appDir() async {
+  /// المجلد الافتراضي: <app documents>/accounting
+  Future<Directory> defaultDir() async {
     final dir = await getApplicationDocumentsDirectory();
-    final sub = Directory(p.join(dir.path, 'accounting'));
-    if (!await sub.exists()) await sub.create(recursive: true);
-    return sub;
+    return Directory(p.join(dir.path, 'accounting'));
   }
 
-  Future<File> _file() async =>
-      File(p.join((await _appDir()).path, _fileName));
+  /// اختيار مجلد هدف مخصص (null إن أُلغي)
+  Future<String?> pickTargetFolder() async {
+    return FilePicker.platform.getDirectoryPath(
+      dialogTitle: 'اختر مجلد حفظ القيود',
+    );
+  }
 
-  Future<String> appendEntry(JournalEntry entry) async {
-    final file = await _file();
+  /// المسار الكامل للملف: المجلد المخصص إن وُجد وإلا الافتراضي
+  Future<File> _file({String? customDir}) async {
+    final dirPath = customDir?.trim();
+    Directory dir;
+    if (dirPath != null && dirPath.isNotEmpty) {
+      dir = Directory(dirPath);
+    } else {
+      dir = await defaultDir();
+    }
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return File(p.join(dir.path, _fileName));
+  }
+
+  /// المجلد الفعلي المستخدم (لعرضه في الإعدادات)
+  Future<String> effectiveFolder({String? customDir}) async {
+    final f = await _file(customDir: customDir);
+    return p.dirname(f.path);
+  }
+
+  Future<String> appendEntry(
+    JournalEntry entry, {
+    Map<String, String>? accountLabels,
+    String? customDir,
+  }) async {
+    final file = await _file(customDir: customDir);
     Excel excel;
     Sheet sheet;
 
@@ -39,15 +66,16 @@ class EntryExcelService {
         '${entry.date.year}-${entry.date.month.toString().padLeft(2, '0')}-${entry.date.day.toString().padLeft(2, '0')}';
 
     for (final l in entry.lines) {
+      final accountText = accountLabels?[l.accountId] ?? l.accountId;
       sheet.appendRow([
         TextCellValue(dateStr),
         TextCellValue(entry.reference),
-        TextCellValue(l.accountId),                 // ✅ accountId
-        TextCellValue(l.description ?? ''),         // ✅ nullable → ''
+        TextCellValue(accountText),
+        TextCellValue(l.description ?? ''),
         DoubleCellValue(l.debit),
         DoubleCellValue(l.credit),
-        TextCellValue(entry.description),           // ✅ وصف القيد
-        TextCellValue(entry.notes ?? ''),           // ✅ notes اختياري
+        TextCellValue(entry.description),
+        TextCellValue(entry.notes ?? ''),
       ]);
     }
     sheet.appendRow([
