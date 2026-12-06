@@ -176,45 +176,53 @@ jobs:
           APP_GRADLE="android/app/build.gradle.kts"
           cp "$APP_GRADLE" "$APP_GRADLE.bak"
           python3 -c "
-import re,sys
-p='$APP_GRADLE'
-c=open(p).read()
-def fs(t,n):
-    m=re.search(r'\b'+n+r'\s*\{',t)
-    return m.end()-1 if m else None
-def fe(t,i):
-    d=0
-    while i<len(t):
-        if t[i]=='{':d+=1
-        elif t[i]=='}':
-            d-=1
-            if d==0:return i+1
-        i+=1
-    raise ValueError('unbalanced')
-def ind(t,i):
-    s=t.rfind(chr(10),0,i)+1
-    return re.match(r'[ \t]*',t[s:]).group(0)
-c=re.sub(r'^\s*isMinifyEnabled\s*=\s*(true|false)\s*$\n?','',c,flags=re.MULTILINE)
-c=re.sub(r'^\s*isShrinkResources\s*=\s*(true|false)\s*$\n?','',c,flags=re.MULTILINE)
-c=re.sub(r'^\s*proguardFiles\s*\([^)]*\)\s*\n?','',c,flags=re.MULTILINE|re.DOTALL)
-c=re.sub(r'^\s*proguardFiles\s*[^\n]*\n?','',c,flags=re.MULTILINE)
-n=fs(c,'ndk')
-if n is not None:
-    e=fe(c,n)
-    c=c[:n]+'{}'+c[e:]
-    c=re.sub(r'\n\s*ndk\s*\{\s*\}\s*\n?','\n',c)
-    c=re.sub(r'ndk\s*\{\s*\}','',c)
-d=fs(c,'defaultConfig')
-if d is None: sys.exit('no defaultConfig')
-i=ind(c,d)+'    '
-c=c[:d+1]+chr(10)+i+'ndk {'+chr(10)+i+'    abiFilters += listOf(\"arm64-v8a\")'+chr(10)+i+'}'+chr(10)+c[d+1:]
-r=fs(c,'release')
-if r is None: sys.exit('no release')
-i=ind(c,r)+'    '
-c=c[:r+1]+chr(10)+i+'isMinifyEnabled = true'+chr(10)+i+'isShrinkResources = true'+chr(10)+i+'proguardFiles('+chr(10)+i+'    getDefaultProguardFile(\"proguard-android-optimize.txt\"),'+chr(10)+i+'    \"proguard-rules.pro\"'+chr(10)+i+')'+chr(10)+c[r+1:]
-open(p,'w').write(c)
-print('OK patched')
-"
+          import re, sys
+          p = '$APP_GRADLE'
+          c = open(p).read()
+
+          def fs(t, n):
+              m = re.search(r'\b' + n + r'\s*\{', t)
+              return m.end() - 1 if m else None
+
+          def fe(t, i):
+              d = 0
+              while i < len(t):
+                  if t[i] == '{': d += 1
+                  elif t[i] == '}':
+                      d -= 1
+                      if d == 0: return i + 1
+                  i += 1
+              raise ValueError('unbalanced')
+
+          def ind(t, i):
+              s = t.rfind(chr(10), 0, i) + 1
+              return re.match(r'[ \t]*', t[s:]).group(0)
+
+          c = re.sub(r'^\s*isMinifyEnabled\s*=\s*(true|false)\s*$\n?', '', c, flags=re.MULTILINE)
+          c = re.sub(r'^\s*isShrinkResources\s*=\s*(true|false)\s*$\n?', '', c, flags=re.MULTILINE)
+          c = re.sub(r'^\s*proguardFiles\s*\([^)]*\)\s*\n?', '', c, flags=re.MULTILINE | re.DOTALL)
+          c = re.sub(r'^\s*proguardFiles\s*[^\n]*\n?', '', c, flags=re.MULTILINE)
+
+          n = fs(c, 'ndk')
+          if n is not None:
+              e = fe(c, n)
+              c = c[:n] + '{}' + c[e:]
+              c = re.sub(r'\n\s*ndk\s*\{\s*\}\s*\n?', '\n', c)
+              c = re.sub(r'ndk\s*\{\s*\}', '', c)
+
+          d = fs(c, 'defaultConfig')
+          if d is None: sys.exit('no defaultConfig')
+          i = ind(c, d) + '    '
+          c = c[:d+1] + chr(10) + i + 'ndk {' + chr(10) + i + '    abiFilters += listOf(\"arm64-v8a\")' + chr(10) + i + '}' + chr(10) + c[d+1:]
+
+          r = fs(c, 'release')
+          if r is None: sys.exit('no release')
+          i = ind(c, r) + '    '
+          c = c[:r+1] + chr(10) + i + 'isMinifyEnabled = true' + chr(10) + i + 'isShrinkResources = true' + chr(10) + i + 'proguardFiles(' + chr(10) + i + '    getDefaultProguardFile(\"proguard-android-optimize.txt\"),' + chr(10) + i + '    \"proguard-rules.pro\"' + chr(10) + i + ')' + chr(10) + c[r+1:]
+
+          open(p, 'w').write(c)
+          print('OK patched')
+          "
           echo "=== Modified build.gradle.kts ==="
           cat "$APP_GRADLE"
           grep -q "isMinifyEnabled = true" "$APP_GRADLE" || { echo "ERROR: isMinifyEnabled missing"; exit 1; }
