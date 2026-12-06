@@ -28,6 +28,7 @@ class StorageService {
   static const _purchaseDocumentsKey = 'sm_purchase_documents';
   static const _discountsKey = 'sm_discounts';
   static const _journalEntriesKey = 'sm_journal_entries';
+  static const _exportFolderKey = 'sm_export_folder';
 
   SharedPreferences? _prefs;
 
@@ -204,27 +205,18 @@ class StorageService {
     );
   }
 
-  Future<void> addJournalEntry(JournalEntry entry) async {
-    final list = await loadJournalEntries();
-    list.add(entry);
-    await saveJournalEntries(list);
+  // ─── Export Folder (مجلد حفظ Excel) ───────────────────────────────────────
+
+  Future<String?> loadExportFolder() async {
+    return prefs.getString(_exportFolderKey);
   }
 
-  Future<void> deleteJournalEntry(String id) async {
-    final list = await loadJournalEntries();
-    list.removeWhere((e) => e.id == id);
-    await saveJournalEntries(list);
-  }
-
-  Future<void> updateJournalEntry(JournalEntry entry) async {
-    final list = await loadJournalEntries();
-    final idx = list.indexWhere((e) => e.id == entry.id);
-    if (idx >= 0) {
-      list[idx] = entry;
+  Future<void> saveExportFolder(String? path) async {
+    if (path == null || path.isEmpty) {
+      await prefs.remove(_exportFolderKey);
     } else {
-      list.add(entry);
+      await prefs.setString(_exportFolderKey, path);
     }
-    await saveJournalEntries(list);
   }
 
   // ─── Settings ─────────────────────────────────────────────────────────────
