@@ -3,11 +3,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 import '../models/import_result_model.dart';
 import '../models/journal_entry.dart';
 import '../services/entry_import_service.dart';
 import '../services/entry_excel_service.dart';
 import '../services/storage_service.dart';
+import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import 'import_review_screen.dart';
 
@@ -42,15 +44,15 @@ class AddEntryScreen extends StatefulWidget {
 class _AddEntryScreenState extends State<AddEntryScreen> {
   final _formKey = GlobalKey<FormState>();
   final _referenceController = TextEditingController();
-  final _descriptionController = TextEditingController(); // ✅ وصف القيد (مطلوب)
-  final _notesController = TextEditingController();       // ✅ ملاحظات (اختياري)
+  final _descriptionController = TextEditingController();
+  final _notesController = TextEditingController();
   final _importService = EntryImportService();
   final _excelService = EntryExcelService();
   DateTime _selectedDate = DateTime.now();
   final List<_EntryLine> _lines = [_EntryLine(), _EntryLine()];
   bool _saving = false;
 
-  final List<Map<String, dynamic>> _accounts = const [
+  final List<Map<String, String>> _accounts = const [
     {'code': '1000', 'name': 'الصندوق'},
     {'code': '1010', 'name': 'البنك'},
     {'code': '1100', 'name': 'العملاء (المدينون)'},
@@ -132,47 +134,64 @@ class _AddEntryScreenState extends State<AddEntryScreen> {
       return;
     }
 
-    // ✅ وصف القيد مطلوب في النموذج
     final desc = _descriptionController.text.trim();
     if (desc.isEmpty) {
       _showError('يرجى إدخال وصف القيد');
       return;
     }
-
-    // ✅ رقم القيد مطلوب في النموذج (reference غير nullable)
     final ref = _referenceController.text.trim();
     if (ref.isEmpty) {
-      _showError('يرجى إدخال رقم المرجع (رقم القيد)');
+      _showError('يرجى إدخال رقم المرجع');
       return;
     }
 
     setState(() => _saving = true);
     try {
+      final provider = context.read<AppProvider>();
       final notesText = _notesController.text.trim();
 
+      // ✅ البحث عن Account الحقيقي من الكود لاستخدام UUID
+      final labels = <String, String>{};
+      final journalLines = <JournalLine>[];
+      for (final l in validLines) {
+        final full = l.accountController.text;
+        final code = full.contains(' - ')
+            ? full.split(' - ').first.trim()
+            : full.trim();
+        final account = provider.leafAccounts
+            .where((a) => a.code == code)
+            .cast<dynamic>()
+            .firstWhere((a) => true, orElse: () => null);
+        final accountId = account?.id ?? code;
+        labels[accountId] = full;
+
+        final d = l.descriptionController.text.trim();
+        journalLines.add(JournalLine(
+          accountId: accountId,
+          description: d.isEmpty ? null : d,
+          debit: l.debit,
+          credit: l.credit,
+        ));
+      }
+
       final entry = JournalEntry(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: provider.newJournalEntryId(),
         reference: ref,
         date: _selectedDate,
         description: desc,
-        notes: notesText.isEmpty ? null : notesText, // ✅ اختياري
-        lines: validLines
-            .map((l) => JournalLine(
-                  accountId: l.accountController.text, // ✅ accountId
-                  description: l.descriptionController.text.trim().isEmpty
-                      ? null
-                      : l.descriptionController.text.trim(),
-                  debit: l.debit,
-                  credit: l.credit,
-                ))
-            .toList(),
+        notes: notesText.isEmpty ? null : notesText,
+        lines: journalLines,
       );
 
-      // 1) حفظ JSON داخلي
-      await widget.storage.addJournalEntry(entry);
+      // 1) حفظ عبر AppProvider (JSON في SharedPreferences)
+      await provider.addJournalEntry(entry);
 
-      // 2) حفظ في ملف Excel بمجلد التطبيق
-      final path = await _excelService.appendEntry(entry);
+      // 2) حفظ في Excel
+      final path = await _excelService.appendEntry(
+        entry,
+        accountLabels: labels,
+        customDir: provider.exportFolder,
+      );
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
