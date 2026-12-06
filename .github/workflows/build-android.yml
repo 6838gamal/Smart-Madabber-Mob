@@ -57,47 +57,8 @@ jobs:
           FLUTTER_ROOT=$(dirname $(dirname $(which flutter)))
           printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_SDK_ROOT" "$FLUTTER_ROOT" > android/local.properties
           printf 'org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G\nandroid.useAndroidX=true\nandroid.enableJetifier=true\nandroid.suppressUnsupportedCompileSdk=35\n' > android/gradle.properties
-          printf '%s\n' \
-'pluginManagement {' \
-'    val flutterSdkPath = run {' \
-'        val properties = java.util.Properties()' \
-'        file("local.properties").inputStream().use { properties.load(it) }' \
-'        val path = properties.getProperty("flutter.sdk")' \
-'        require(path != null) { "flutter.sdk not set in local.properties" }' \
-'        path' \
-'    }' \
-'    includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")' \
-'    repositories {' \
-'        google()' \
-'        mavenCentral()' \
-'        gradlePluginPortal()' \
-'    }' \
-'}' \
-'plugins {' \
-'    id("dev.flutter.flutter-plugin-loader") version "1.0.0"' \
-'    id("com.android.application") version "8.1.0" apply false' \
-'    id("org.jetbrains.kotlin.android") version "1.9.0" apply false' \
-'}' \
-'include(":app")' > android/settings.gradle.kts
-          printf '%s\n' \
-'allprojects {' \
-'    repositories {' \
-'        google()' \
-'        mavenCentral()' \
-'    }' \
-'}' \
-'val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../build").get()' \
-'rootProject.layout.buildDirectory.set(newBuildDir)' \
-'subprojects {' \
-'    val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)' \
-'    project.layout.buildDirectory.set(newSubprojectBuildDir)' \
-'}' \
-'subprojects {' \
-'    project.evaluationDependsOn(":app")' \
-'}' \
-'tasks.register<Delete>("clean") {' \
-'    delete(rootProject.layout.buildDirectory)' \
-'}' > android/build.gradle.kts
+          printf '%s\n' 'pluginManagement {' '    val flutterSdkPath = run {' '        val properties = java.util.Properties()' '        file("local.properties").inputStream().use { properties.load(it) }' '        val path = properties.getProperty("flutter.sdk")' '        require(path != null) { "flutter.sdk not set in local.properties" }' '        path' '    }' '    includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")' '    repositories {' '        google()' '        mavenCentral()' '        gradlePluginPortal()' '    }' '}' 'plugins {' '    id("dev.flutter.flutter-plugin-loader") version "1.0.0"' '    id("com.android.application") version "8.1.0" apply false' '    id("org.jetbrains.kotlin.android") version "1.9.0" apply false' '}' 'include(":app")' > android/settings.gradle.kts
+          printf '%s\n' 'allprojects {' '    repositories {' '        google()' '        mavenCentral()' '    }' '}' 'val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../build").get()' 'rootProject.layout.buildDirectory.set(newBuildDir)' 'subprojects {' '    val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)' '    project.layout.buildDirectory.set(newSubprojectBuildDir)' '}' 'subprojects {' '    project.evaluationDependsOn(":app")' '}' 'tasks.register<Delete>("clean") {' '    delete(rootProject.layout.buildDirectory)' '}' > android/build.gradle.kts
 
       - name: Download Gradle Wrapper 8.3
         run: |
@@ -121,24 +82,11 @@ jobs:
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do mkdir -p android/app/src/main/res/mipmap-$d; done
 
           if [ ! -f android/app/src/main/res/values/styles.xml ]; then
-            printf '%s\n' \
-'<?xml version="1.0" encoding="utf-8"?>' \
-'<resources>' \
-'    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">' \
-'        <item name="android:windowBackground">@drawable/launch_background</item>' \
-'    </style>' \
-'    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">' \
-'        <item name="android:windowBackground">?android:colorBackground</item>' \
-'    </style>' \
-'</resources>' > android/app/src/main/res/values/styles.xml
+            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">' '        <item name="android:windowBackground">@drawable/launch_background</item>' '    </style>' '    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">' '        <item name="android:windowBackground">?android:colorBackground</item>' '    </style>' '</resources>' > android/app/src/main/res/values/styles.xml
           fi
 
           if [ ! -f android/app/src/main/res/drawable/launch_background.xml ]; then
-            printf '%s\n' \
-'<?xml version="1.0" encoding="utf-8"?>' \
-'<layer-list xmlns:android="http://schemas.android.com/apk/res/android">' \
-'    <item android:drawable="@android:color/white" />' \
-'</layer-list>' > android/app/src/main/res/drawable/launch_background.xml
+            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">' '    <item android:drawable="@android:color/white" />' '</layer-list>' > android/app/src/main/res/drawable/launch_background.xml
           fi
 
           FLUTTER_ROOT=$(dirname $(dirname $(which flutter)))
@@ -175,54 +123,7 @@ jobs:
         run: |
           APP_GRADLE="android/app/build.gradle.kts"
           cp "$APP_GRADLE" "$APP_GRADLE.bak"
-          python3 -c "
-          import re, sys
-          p = '$APP_GRADLE'
-          c = open(p).read()
-
-          def fs(t, n):
-              m = re.search(r'\b' + n + r'\s*\{', t)
-              return m.end() - 1 if m else None
-
-          def fe(t, i):
-              d = 0
-              while i < len(t):
-                  if t[i] == '{': d += 1
-                  elif t[i] == '}':
-                      d -= 1
-                      if d == 0: return i + 1
-                  i += 1
-              raise ValueError('unbalanced')
-
-          def ind(t, i):
-              s = t.rfind(chr(10), 0, i) + 1
-              return re.match(r'[ \t]*', t[s:]).group(0)
-
-          c = re.sub(r'^\s*isMinifyEnabled\s*=\s*(true|false)\s*$\n?', '', c, flags=re.MULTILINE)
-          c = re.sub(r'^\s*isShrinkResources\s*=\s*(true|false)\s*$\n?', '', c, flags=re.MULTILINE)
-          c = re.sub(r'^\s*proguardFiles\s*\([^)]*\)\s*\n?', '', c, flags=re.MULTILINE | re.DOTALL)
-          c = re.sub(r'^\s*proguardFiles\s*[^\n]*\n?', '', c, flags=re.MULTILINE)
-
-          n = fs(c, 'ndk')
-          if n is not None:
-              e = fe(c, n)
-              c = c[:n] + '{}' + c[e:]
-              c = re.sub(r'\n\s*ndk\s*\{\s*\}\s*\n?', '\n', c)
-              c = re.sub(r'ndk\s*\{\s*\}', '', c)
-
-          d = fs(c, 'defaultConfig')
-          if d is None: sys.exit('no defaultConfig')
-          i = ind(c, d) + '    '
-          c = c[:d+1] + chr(10) + i + 'ndk {' + chr(10) + i + '    abiFilters += listOf(\"arm64-v8a\")' + chr(10) + i + '}' + chr(10) + c[d+1:]
-
-          r = fs(c, 'release')
-          if r is None: sys.exit('no release')
-          i = ind(c, r) + '    '
-          c = c[:r+1] + chr(10) + i + 'isMinifyEnabled = true' + chr(10) + i + 'isShrinkResources = true' + chr(10) + i + 'proguardFiles(' + chr(10) + i + '    getDefaultProguardFile(\"proguard-android-optimize.txt\"),' + chr(10) + i + '    \"proguard-rules.pro\"' + chr(10) + i + ')' + chr(10) + c[r+1:]
-
-          open(p, 'w').write(c)
-          print('OK patched')
-          "
+          python3 -c "import re,sys; p='$APP_GRADLE'; c=open(p).read(); fs=lambda t,n:(re.search(r'\b'+n+r'\s*\{',t).end()-1) if re.search(r'\b'+n+r'\s*\{',t) else None; fe=lambda t,i:(lambda d,idx:[idx for idx in range(i,len(t)) if (d:=d+(1 if t[idx]=='{' else -1 if t[idx]=='}' else 0))==0][0]+1)(0,i); ind=lambda t,i:re.match(r'[ \t]*',t[t.rfind(chr(10),0,i)+1:]).group(0); c=re.sub(r'^\s*isMinifyEnabled\s*=\s*(true|false)\s*$\n?','',c,flags=re.MULTILINE); c=re.sub(r'^\s*isShrinkResources\s*=\s*(true|false)\s*$\n?','',c,flags=re.MULTILINE); c=re.sub(r'^\s*proguardFiles\s*\([^)]*\)\s*\n?','',c,flags=re.MULTILINE|re.DOTALL); c=re.sub(r'^\s*proguardFiles\s*[^\n]*\n?','',c,flags=re.MULTILINE); n=fs(c,'ndk'); c=(c[:n]+'{}'+c[fe(c,n):]) if n is not None else c; c=re.sub(r'\n\s*ndk\s*\{\s*\}\s*\n?','\n',c); c=re.sub(r'ndk\s*\{\s*\}','',c); d=fs(c,'defaultConfig'); sys.exit('no defaultConfig') if d is None else None; i=ind(c,d)+'    '; c=c[:d+1]+chr(10)+i+'ndk {'+chr(10)+i+'    abiFilters += listOf(\"arm64-v8a\")'+chr(10)+i+'}'+chr(10)+c[d+1:]; r=fs(c,'release'); sys.exit('no release') if r is None else None; i=ind(c,r)+'    '; c=c[:r+1]+chr(10)+i+'isMinifyEnabled = true'+chr(10)+i+'isShrinkResources = true'+chr(10)+i+'proguardFiles('+chr(10)+i+'    getDefaultProguardFile(\"proguard-android-optimize.txt\"),'+chr(10)+i+'    \"proguard-rules.pro\"'+chr(10)+i+')'+chr(10)+c[r+1:]; open(p,'w').write(c); print('OK patched')"
           echo "=== Modified build.gradle.kts ==="
           cat "$APP_GRADLE"
           grep -q "isMinifyEnabled = true" "$APP_GRADLE" || { echo "ERROR: isMinifyEnabled missing"; exit 1; }
@@ -233,20 +134,7 @@ jobs:
       - name: Write proguard-rules.pro
         run: |
           if [ ! -f android/app/proguard-rules.pro ]; then
-            printf '%s\n' \
-'-keepclassmembers class kotlinx.coroutines.** { *; }' \
-'-keep class kotlinx.coroutines.** { *; }' \
-'-dontwarn kotlinx.coroutines.**' \
-'-keep class io.flutter.** { *; }' \
-'-keep class io.flutter.plugins.** { *; }' \
-'-keep class io.flutter.embedding.** { *; }' \
-'-dontwarn io.flutter.**' \
-'-dontwarn org.jetbrains.**' \
-'-dontwarn javax.annotation.**' \
-'-dontwarn kotlin.**' \
-'-keepclasseswithmembernames class * {' \
-'    native <methods>;' \
-'}' > android/app/proguard-rules.pro
+            printf '%s\n' '-keepclassmembers class kotlinx.coroutines.** { *; }' '-keep class kotlinx.coroutines.** { *; }' '-dontwarn kotlinx.coroutines.**' '-keep class io.flutter.** { *; }' '-keep class io.flutter.plugins.** { *; }' '-keep class io.flutter.embedding.** { *; }' '-dontwarn io.flutter.**' '-dontwarn org.jetbrains.**' '-dontwarn javax.annotation.**' '-dontwarn kotlin.**' '-keepclasseswithmembernames class * {' '    native <methods>;' '}' > android/app/proguard-rules.pro
           fi
 
       - name: Flutter Clean
