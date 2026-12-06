@@ -29,6 +29,8 @@ dependencies:
   audioplayers: ^6.1.0
   permission_handler: ^11.3.1
 
+  path: ^1.9.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
