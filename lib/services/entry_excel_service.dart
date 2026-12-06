@@ -42,11 +42,12 @@ class EntryExcelService {
       sheet.appendRow([
         TextCellValue(dateStr),
         TextCellValue(entry.reference),
-        TextCellValue(l.account),
-        TextCellValue(l.description),
+        TextCellValue(l.accountId),                 // ✅ accountId
+        TextCellValue(l.description ?? ''),         // ✅ nullable → ''
         DoubleCellValue(l.debit),
         DoubleCellValue(l.credit),
-        TextCellValue(entry.notes),
+        TextCellValue(entry.description),           // ✅ وصف القيد
+        TextCellValue(entry.notes ?? ''),           // ✅ notes اختياري
       ]);
     }
     sheet.appendRow([
@@ -56,6 +57,7 @@ class EntryExcelService {
       TextCellValue(''),
       DoubleCellValue(entry.totalDebit),
       DoubleCellValue(entry.totalCredit),
+      TextCellValue(''),
       TextCellValue(''),
     ]);
 
@@ -73,6 +75,7 @@ class EntryExcelService {
       TextCellValue('البيان'),
       TextCellValue('مدين'),
       TextCellValue('دائن'),
+      TextCellValue('وصف القيد'),
       TextCellValue('ملاحظات'),
     ]);
   }
