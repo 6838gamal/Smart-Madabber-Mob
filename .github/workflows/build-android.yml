@@ -131,8 +131,8 @@ jobs:
           EOF
           fi
 
-          if [ ! -f android/build.gradle ]; then
-            cat > android/build.gradle <<'EOF'
+          if [ ! -f android/build.gradle.kts ]; then
+            cat > android/build.gradle.kts <<'EOF'
           allprojects {
               repositories {
                   google()
