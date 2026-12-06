@@ -11,6 +11,7 @@ import '../models/supplier.dart';
 import '../models/purchase_invoice.dart';
 import '../models/purchase_document.dart';
 import '../models/treasury_models.dart';
+import '../models/journal_entry.dart';
 
 class StorageService {
   static const _resourcesKey = 'sm_resources';
@@ -26,6 +27,7 @@ class StorageService {
   static const _purchaseInvoicesKey = 'sm_purchase_invoices';
   static const _purchaseDocumentsKey = 'sm_purchase_documents';
   static const _discountsKey = 'sm_discounts';
+  static const _journalEntriesKey = 'sm_journal_entries';
 
   SharedPreferences? _prefs;
 
@@ -182,6 +184,47 @@ class StorageService {
       _discountsKey,
       jsonEncode(discounts.map((d) => d.toJson()).toList()),
     );
+  }
+
+  // ─── Journal Entries (القيود المحاسبية) ───────────────────────────────────
+
+  Future<List<JournalEntry>> loadJournalEntries() async {
+    final json = prefs.getString(_journalEntriesKey);
+    if (json == null) return [];
+    final list = jsonDecode(json) as List;
+    return list
+        .map((e) => JournalEntry.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> saveJournalEntries(List<JournalEntry> entries) async {
+    await prefs.setString(
+      _journalEntriesKey,
+      jsonEncode(entries.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> addJournalEntry(JournalEntry entry) async {
+    final list = await loadJournalEntries();
+    list.add(entry);
+    await saveJournalEntries(list);
+  }
+
+  Future<void> deleteJournalEntry(String id) async {
+    final list = await loadJournalEntries();
+    list.removeWhere((e) => e.id == id);
+    await saveJournalEntries(list);
+  }
+
+  Future<void> updateJournalEntry(JournalEntry entry) async {
+    final list = await loadJournalEntries();
+    final idx = list.indexWhere((e) => e.id == entry.id);
+    if (idx >= 0) {
+      list[idx] = entry;
+    } else {
+      list.add(entry);
+    }
+    await saveJournalEntries(list);
   }
 
   // ─── Settings ─────────────────────────────────────────────────────────────
