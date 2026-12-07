@@ -1,4 +1,4 @@
-package com.example.helloworld
+package gamalsolutions.gamalprojects.smart_muddaber
 
 import io.flutter.embedding.android.FlutterActivity
 
