@@ -1,4 +1,4 @@
-name: Smart Madabber Build exe
+name: Smart Madabber Build EXE
 
 on:
   workflow_dispatch:
@@ -9,37 +9,74 @@ jobs:
     runs-on: windows-latest
 
     steps:
+      # ============================================================
+      # 0) تشخيص المستودع (مفيد للتأكد من وجود pubspec_desktop.yaml)
+      # ============================================================
       - uses: actions/checkout@v4
 
-      # ---------------------------------------------------------------
-      # 1) التحقق من وجود مجلد windows وإنشاؤه إن لم يكن موجوداً
-      # ---------------------------------------------------------------
-      - name: Verify or create windows/ folder
+      - name: Debug - list repo root
         shell: pwsh
         run: |
+          Write-Host "=== Repo root ==="
+          Get-ChildItem | Select-Object Name, Length
+          Write-Host "=== pubspec* files ==="
+          Get-ChildItem -Filter "pubspec*" -ErrorAction SilentlyContinue | Select-Object Name, Length
+          Write-Host "=== intl in each pubspec ==="
+          Get-ChildItem -Filter "pubspec*" -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "--- $($_.Name) ---"
+            Select-String -Path $_.FullName -Pattern "intl:" -ErrorAction SilentlyContinue
+          }
+          Write-Host "=== windows/ folder ==="
           if (Test-Path "windows") {
-            Write-Host "OK: windows/ folder exists"
+            Write-Host "OK: windows/ exists"
             Get-ChildItem windows | Select-Object Name
           } else {
-            Write-Host "WARN: windows/ not found - will create it via flutter create"
+            Write-Host "WARN: windows/ missing"
           }
 
-      # ---------------------------------------------------------------
-      # 2) استخدام pubspec المكتبي
-      # ---------------------------------------------------------------
+      # ============================================================
+      # 1) استخدام pubspec المكتبي (مع كشف الاسم الصحيح)
+      # ============================================================
       - name: Use Desktop pubspec
         shell: pwsh
         run: |
-          if (Test-Path "pubspec_desktop.yaml") {
-            Copy-Item pubspec_desktop.yaml pubspec.yaml -Force
-          } else {
-            Write-Host "WARN: pubspec_desktop.yaml not found - using existing pubspec.yaml"
+          $candidates = @("pubspec_desktop.yaml", "pubspec_desktop.yml", "pubspec_desktop", "Pubspec_desktop", "Pubspec_desktop.yaml")
+          $found = $null
+          foreach ($c in $candidates) {
+            if (Test-Path $c) { $found = $c; break }
           }
+          if ($null -eq $found) {
+            Write-Host "ERROR: no desktop pubspec found. Tried: $($candidates -join ', ')"
+            Get-ChildItem -Filter "pubspec*" | Select-Object Name
+            exit 1
+          }
+          Write-Host "Using desktop pubspec: $found"
+          Copy-Item $found pubspec.yaml -Force
           if (Test-Path "pubspec.lock") { Remove-Item pubspec.lock -Force }
+          Write-Host "=== pubspec.yaml (head) ==="
+          Get-Content pubspec.yaml -TotalCount 40
 
-      # ---------------------------------------------------------------
+      # ============================================================
+      # 2) فرض intl ^0.19.0 (متوافق مع flutter_localizations 3.24.5)
+      # ============================================================
+      - name: Force intl ^0.19.0
+        shell: pwsh
+        run: |
+          $content = Get-Content pubspec.yaml -Raw
+          if ($content -match '(?m)^\s*intl:') {
+            $content = $content -replace '(?m)^(\s*intl:\s*).*$', '${1}^0.19.0'
+            Write-Host "intl constraint forced to ^0.19.0"
+          } else {
+            Write-Host "intl not declared - adding ^0.19.0 under dependencies"
+            $content = $content -replace '(?m)^(dependencies:\s*\r?\n)', "`$1  intl: ^0.19.0`n"
+          }
+          Set-Content pubspec.yaml $content -NoNewline
+          Write-Host "=== intl line now ==="
+          Select-String -Path pubspec.yaml -Pattern "intl:"
+
+      # ============================================================
       # 3) تثبيت Flutter
-      # ---------------------------------------------------------------
+      # ============================================================
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
@@ -52,52 +89,117 @@ jobs:
       - name: Enable Windows desktop
         run: flutter config --enable-windows-desktop
 
-      # ---------------------------------------------------------------
-      # 4) إنشاء مجلد windows إن لم يكن موجوداً
-      # ---------------------------------------------------------------
+      # ============================================================
+      # 4) تشخيص Visual Studio + Flutter
+      # ============================================================
+      - name: Diagnose VS + Flutter
+        shell: pwsh
+        run: |
+          Write-Host "=== flutter doctor -v ==="
+          flutter doctor -v
+          Write-Host "=== vswhere (VS with C++ workload) ==="
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (Test-Path $vswhere) {
+            & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            Write-Host "=== all VS installations ==="
+            & $vswhere -all -products * -format json
+          } else {
+            Write-Host "ERROR: vswhere not found"
+          }
+
+      # ============================================================
+      # 5) تأكيد اكتشاف VS2022 + ضبط CMAKE_GENERATOR
+      # ============================================================
+      - name: Ensure VS2022 detected
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) {
+            Write-Host "ERROR: vswhere not found - VS not installed?"
+            exit 1
+          }
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) {
+            Write-Host "ERROR: no VS with C++ workload found"
+            & $vswhere -all -products * -format json
+            exit 1
+          }
+          Write-Host "Found VS at: $vs"
+          $msbuild = Join-Path $vs "MSBuild\Current\Bin\MSBuild.exe"
+          if (Test-Path $msbuild) {
+            Write-Host "MSBuild: $msbuild"
+            echo "$(Split-Path $msbuild)" >> $env:GITHUB_PATH
+          }
+          echo "CMAKE_GENERATOR=Visual Studio 17 2022" >> $env:GITHUB_ENV
+
+      # ============================================================
+      # 6) إنشاء مجلد windows/ إن لم يكن موجوداً (بدون pub get)
+      # ============================================================
       - name: Ensure windows/ platform folder
         shell: pwsh
         run: |
           if (-not (Test-Path "windows")) {
-            Write-Host "Creating windows/ platform folder..."
-            flutter create --platforms=windows --project-name smart_madabber .
+            Write-Host "Creating windows/ platform folder (no pub)..."
+            flutter create --platforms=windows --project-name smart_madabber --no-pub .
           } else {
             Write-Host "windows/ already present - skipping flutter create"
           }
           Get-ChildItem windows | Select-Object Name
 
-      # ---------------------------------------------------------------
-      # 5) تنظيف وتثبيت الاعتماديات
-      # ---------------------------------------------------------------
+      # ============================================================
+      # 7) تنظيف ملفات flutter create غير المرغوبة
+      # ============================================================
+      - name: Cleanup flutter create artifacts
+        shell: pwsh
+        run: |
+          if (Test-Path "test\widget_test.dart") {
+            Remove-Item test\widget_test.dart -Force
+            Write-Host "Removed test/widget_test.dart"
+          }
+          Remove-Item -Recurse -Force .idea -ErrorAction SilentlyContinue
+          Get-ChildItem -Filter "*.iml" -ErrorAction SilentlyContinue | Remove-Item -Force
+          Write-Host "Cleanup done"
+
+      # ============================================================
+      # 8) تنظيف وتثبيت الاعتماديات
+      # ============================================================
       - name: Flutter Clean
         run: flutter clean
 
       - name: Install Dependencies
         run: flutter pub get
 
-      # ---------------------------------------------------------------
-      # 6) بناء نسخة Release للويندوز
-      # ---------------------------------------------------------------
+      # ============================================================
+      # 9) بناء نسخة Release للويندوز
+      # ============================================================
       - name: Build Windows Release (x64)
+        shell: pwsh
+        env:
+          CMAKE_GENERATOR: "Visual Studio 17 2022"
         run: flutter build windows --release
 
-      # ---------------------------------------------------------------
-      # 7) عرض الناتج
-      # ---------------------------------------------------------------
+      # ============================================================
+      # 10) عرض الناتج
+      # ============================================================
       - name: Locate outputs
         if: always()
         shell: pwsh
         run: |
           Write-Host "========== WINDOWS BUILD =========="
-          if (Test-Path "build\windows\x64\runner\Release") {
-            Get-ChildItem -Recurse "build\windows\x64\runner\Release" | Select-Object FullName, Length
+          $src = "build\windows\x64\runner\Release"
+          if (Test-Path $src) {
+            Get-ChildItem -Recurse $src | Select-Object FullName, Length
           } else {
             Write-Host "no Windows build output found"
+            if (Test-Path "build\windows") {
+              Write-Host "=== build\windows contents ==="
+              Get-ChildItem -Recurse "build\windows" -Depth 3 | Select-Object FullName
+            }
           }
 
-      # ---------------------------------------------------------------
-      # 8) ضغط الناتج ورفعه
-      # ---------------------------------------------------------------
+      # ============================================================
+      # 11) ضغط الناتج
+      # ============================================================
       - name: Zip Windows build
         if: always()
         shell: pwsh
@@ -106,10 +208,14 @@ jobs:
           if (Test-Path $src) {
             Compress-Archive -Path "$src\*" -DestinationPath "smart-madabber-windows-x64.zip" -Force
             Write-Host "Created smart-madabber-windows-x64.zip"
+            Get-Item "smart-madabber-windows-x64.zip" | Select-Object Name, Length
           } else {
             Write-Host "Skipping zip - no build output"
           }
 
+      # ============================================================
+      # 12) رفع الناتج
+      # ============================================================
       - name: Upload Windows build
         if: always()
         uses: actions/upload-artifact@v4
@@ -119,9 +225,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # ---------------------------------------------------------------
-      # 9) رفع السجلات عند الفشل
-      # ---------------------------------------------------------------
+      # ============================================================
+      # 13) رفع السجلات عند الفشل
+      # ============================================================
       - name: Upload build logs
         if: failure()
         uses: actions/upload-artifact@v4
