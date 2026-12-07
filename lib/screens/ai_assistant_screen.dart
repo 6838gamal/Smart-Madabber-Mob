@@ -9,8 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:record/record.dart';
+// import 'package:permission_handler/permission_handler.dart'; // 🔕 معطّل مؤقتاً
+// import 'package:record/record.dart'; // 🔕 معطّل مؤقتاً
 
 import '../models/chat_message.dart';
 import '../services/ai_assistant_service.dart';
@@ -31,17 +31,17 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final _service = AiAssistantService();
   final _tts = TtsService();
   final _audioPlayer = AudioPlayer();
-  final _recorder = AudioRecorder();
+  // final _recorder = AudioRecorder(); // 🔕 معطّل مؤقتاً
 
   ChatAttachment? _pendingAttachment;
   bool _isSending = false;
   bool _autoSpeak = true;
 
-  // تسجيل صوتي
-  bool _isRecording = false;
-  String? _recordingPath;
-  Timer? _recordTimer;
-  Duration _recordDuration = Duration.zero;
+  // تسجيل صوتي — 🔕 معطّل مؤقتاً
+  // bool _isRecording = false;
+  // String? _recordingPath;
+  // Timer? _recordTimer;
+  // Duration _recordDuration = Duration.zero;
 
   @override
   void initState() {
@@ -53,8 +53,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           'يمكنك:\n'
           '• كتابة سؤالك نصياً\n'
           '• رفع ملف CSV / XLSX / Word / PDF\n'
-          '• إرسال صورة فاتورة\n'
-          '• تسجيل رسالة صوتية\n\n'
+          '• إرسال صورة فاتورة\n\n'
           'كيف أساعدك اليوم؟',
       timestamp: DateTime.now(),
     ));
@@ -65,10 +64,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   void dispose() {
     _inputCtrl.dispose();
     _scrollCtrl.dispose();
-    _recorder.dispose();
+    // _recorder.dispose(); // 🔕 معطّل مؤقتاً
     _audioPlayer.dispose();
     _tts.stop();
-    _recordTimer?.cancel();
+    // _recordTimer?.cancel(); // 🔕 معطّل مؤقتاً
     super.dispose();
   }
 
@@ -114,7 +113,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     });
     _scrollToBottom();
 
-    // فقاعة مؤقتة للمساعد مع مؤشر كتابة
     final placeholder = ChatMessage(
       id: _newId(),
       role: MessageRole.assistant,
@@ -145,7 +143,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       });
       _scrollToBottom();
 
-      // النطق التلقائي للرد
       if (_autoSpeak) {
         _speakText(reply);
       }
@@ -215,78 +212,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     });
   }
 
-  // ── تسجيل صوتي ──
-  Future<void> _toggleRecording() async {
-    if (_isRecording) {
-      await _stopRecording();
-    } else {
-      await _startRecording();
-    }
-  }
-
-  Future<void> _startRecording() async {
-    // ✅ تخطي permission_handler على الويب
-    if (!kIsWeb) {
-      final perm = await Permission.microphone.request();
-      if (!perm.isGranted) {
-        _showError('تم رفض إذن الميكروفون');
-        return;
-      }
-    }
-    if (!await _recorder.hasPermission()) {
-      _showError('لا يوجد إذن للتسجيل');
-      return;
-    }
-    final dir = await getTemporaryDirectory();
-    final path =
-        '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
-    await _recorder.start(
-      const RecordConfig(encoder: AudioEncoder.aacLc),
-      path: path,
-    );
-    setState(() {
-      _isRecording = true;
-      _recordingPath = path;
-      _recordDuration = Duration.zero;
-    });
-    _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() => _recordDuration += const Duration(seconds: 1));
-    });
-  }
-
-  Future<void> _stopRecording() async {
-    _recordTimer?.cancel();
-    final path = await _recorder.stop();
-    if (!mounted) return;
-    setState(() {
-      _isRecording = false;
-      if (path != null && path.isNotEmpty) {
-        _pendingAttachment = ChatAttachment(
-          name: 'رسالة صوتية (${_formatDuration(_recordDuration)})',
-          path: path,
-          type: AttachmentType.audio,
-        );
-      }
-    });
-  }
-
-  Future<void> _cancelRecording() async {
-    _recordTimer?.cancel();
-    await _recorder.stop();
-    if (!mounted) return;
-    setState(() {
-      _isRecording = false;
-      _recordingPath = null;
-      _recordDuration = Duration.zero;
-    });
-  }
-
-  String _formatDuration(Duration d) {
-    final m = d.inMinutes.toString().padLeft(2, '0');
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
+  // ── تسجيل صوتي — 🔕 معطّل مؤقتاً ──
+  // Future<void> _toggleRecording() async { ... }
+  // Future<void> _startRecording() async { ... }
+  // Future<void> _stopRecording() async { ... }
+  // Future<void> _cancelRecording() async { ... }
+  // String _formatDuration(Duration d) { ... }
 
   Future<void> _playAudio(String path) async {
     try {
@@ -520,36 +451,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   // ── شريط الإدخال ──
   Widget _inputBar(bool isDark) {
-    if (_isRecording) {
-      return Container(
-        padding: const EdgeInsets.all(10),
-        color: isDark ? const Color(0xFF1A1A1A) : Colors.white,
-        child: SafeArea(
-          top: false,
-          child: Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.close, color: Colors.red),
-                onPressed: _cancelRecording,
-              ),
-              const Icon(Icons.fiber_manual_record, color: Colors.red),
-              const SizedBox(width: 8),
-              Text(
-                _formatDuration(_recordDuration),
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const Spacer(),
-              FilledButton.icon(
-                onPressed: _toggleRecording,
-                icon: const Icon(Icons.stop),
-                label: const Text('إيقاف'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    // 🔕 شاشة التسجيل معطّلة مؤقتاً
+    // if (_isRecording) { ... }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -564,7 +467,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               onSelected: (v) {
                 if (v == 'file') _pickFile();
                 if (v == 'image') _pickImage();
-                if (v == 'audio') _startRecording();
+                // if (v == 'audio') _startRecording(); // 🔕 معطّل مؤقتاً
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(
@@ -583,14 +486,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     dense: true,
                   ),
                 ),
-                PopupMenuItem(
-                  value: 'audio',
-                  child: ListTile(
-                    leading: Icon(Icons.mic_none_rounded),
-                    title: Text('تسجيل صوتي'),
-                    dense: true,
-                  ),
-                ),
+                // PopupMenuItem(
+                //   value: 'audio',
+                //   child: ListTile(
+                //     leading: Icon(Icons.mic_none_rounded),
+                //     title: Text('تسجيل صوتي'),
+                //     dense: true,
+                //   ),
+                // ), // 🔕 معطّل مؤقتاً
               ],
             ),
             Expanded(
