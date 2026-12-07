@@ -45,7 +45,7 @@ class AppTheme {
           elevation: 0,
           surfaceTintColor: Colors.transparent,
         ),
-        cardTheme: CardTheme(          // ✅ بدل CardThemeData
+        cardTheme: CardThemeData(          // ✅ بدل CardThemeData
           color: AppColors.surfaceLight,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -130,7 +130,7 @@ class AppTheme {
           elevation: 0,
           surfaceTintColor: Colors.transparent,
         ),
-        cardTheme: CardTheme(          // ✅ بدل CardThemeData
+        cardTheme: CardThemeData(          // ✅ بدل CardThemeData
           color: AppColors.surfaceDark,
           elevation: 0,
           shape: RoundedRectangleBorder(
