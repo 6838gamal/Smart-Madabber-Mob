@@ -1,0 +1,133 @@
+name: Smart Madabber Build exe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build Flutter Windows Desktop (x64)
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---------------------------------------------------------------
+      # 1) التحقق من وجود مجلد windows وإنشاؤه إن لم يكن موجوداً
+      # ---------------------------------------------------------------
+      - name: Verify or create windows/ folder
+        shell: pwsh
+        run: |
+          if (Test-Path "windows") {
+            Write-Host "OK: windows/ folder exists"
+            Get-ChildItem windows | Select-Object Name
+          } else {
+            Write-Host "WARN: windows/ not found - will create it via flutter create"
+          }
+
+      # ---------------------------------------------------------------
+      # 2) استخدام pubspec المكتبي
+      # ---------------------------------------------------------------
+      - name: Use Desktop pubspec
+        shell: pwsh
+        run: |
+          if (Test-Path "pubspec_desktop.yaml") {
+            Copy-Item pubspec_desktop.yaml pubspec.yaml -Force
+          } else {
+            Write-Host "WARN: pubspec_desktop.yaml not found - using existing pubspec.yaml"
+          }
+          if (Test-Path "pubspec.lock") { Remove-Item pubspec.lock -Force }
+
+      # ---------------------------------------------------------------
+      # 3) تثبيت Flutter
+      # ---------------------------------------------------------------
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      - name: Check Flutter
+        run: flutter --version
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      # ---------------------------------------------------------------
+      # 4) إنشاء مجلد windows إن لم يكن موجوداً
+      # ---------------------------------------------------------------
+      - name: Ensure windows/ platform folder
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "windows")) {
+            Write-Host "Creating windows/ platform folder..."
+            flutter create --platforms=windows --project-name smart_madabber .
+          } else {
+            Write-Host "windows/ already present - skipping flutter create"
+          }
+          Get-ChildItem windows | Select-Object Name
+
+      # ---------------------------------------------------------------
+      # 5) تنظيف وتثبيت الاعتماديات
+      # ---------------------------------------------------------------
+      - name: Flutter Clean
+        run: flutter clean
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      # ---------------------------------------------------------------
+      # 6) بناء نسخة Release للويندوز
+      # ---------------------------------------------------------------
+      - name: Build Windows Release (x64)
+        run: flutter build windows --release
+
+      # ---------------------------------------------------------------
+      # 7) عرض الناتج
+      # ---------------------------------------------------------------
+      - name: Locate outputs
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Host "========== WINDOWS BUILD =========="
+          if (Test-Path "build\windows\x64\runner\Release") {
+            Get-ChildItem -Recurse "build\windows\x64\runner\Release" | Select-Object FullName, Length
+          } else {
+            Write-Host "no Windows build output found"
+          }
+
+      # ---------------------------------------------------------------
+      # 8) ضغط الناتج ورفعه
+      # ---------------------------------------------------------------
+      - name: Zip Windows build
+        if: always()
+        shell: pwsh
+        run: |
+          $src = "build\windows\x64\runner\Release"
+          if (Test-Path $src) {
+            Compress-Archive -Path "$src\*" -DestinationPath "smart-madabber-windows-x64.zip" -Force
+            Write-Host "Created smart-madabber-windows-x64.zip"
+          } else {
+            Write-Host "Skipping zip - no build output"
+          }
+
+      - name: Upload Windows build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-madabber-windows-x64
+          path: smart-madabber-windows-x64.zip
+          if-no-files-found: warn
+          retention-days: 30
+
+      # ---------------------------------------------------------------
+      # 9) رفع السجلات عند الفشل
+      # ---------------------------------------------------------------
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build/
+            windows/
+          retention-days: 7
