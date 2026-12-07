@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/app_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/rule.dart';
@@ -107,34 +110,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 16),
 
           // ── Export / Save Location ──────────────────────────────────────
-          _Section(title: 'حفظ القيود', isDark: isDark, children: [
-            _SettingRow(
-              isDark: isDark,
-              icon: Icons.folder_rounded,
-              title: 'مجلد حفظ ملفات Excel',
-              subtitle: provider.exportFolder == null
-                  ? 'افتراضي (مجلد التطبيق)'
-                  : provider.exportFolder!,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'اختيار مجلد',
-                    icon: const Icon(Icons.folder_open, size: 20),
-                    onPressed: kIsWeb
-                        ? null
-                        : () => _pickFolder(context, provider),
-                  ),
-                  if (provider.exportFolder != null)
-                    IconButton(
-                      tooltip: 'إعادة للافتراضي',
-                      icon: const Icon(Icons.restart_alt, size: 20),
-                      onPressed: () => provider.setExportFolder(null),
-                    ),
-                ],
-              ),
-            ),
-          ]),
+          _ExportFolderSection(provider: provider, isDark: isDark, l10n: l10n),
           const SizedBox(height: 16),
 
           // ── Rules Engine ────────────────────────────────────────────────
@@ -177,16 +153,214 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-Future<void> _pickFolder(BuildContext context, AppProvider provider) async {
-  final service = EntryExcelService();
-  final picked = await service.pickTargetFolder();
-  if (picked == null) return;
-  await provider.setExportFolder(picked);
-  if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('تم اختيار مجلد الحفظ:\n$picked')),
-  );
+// ─────────────────────────────────────────────────────────────────────────
+// قسم مجلد الحفظ — منفصل لعرض المسار بشكل واضح
+// ─────────────────────────────────────────────────────────────────────────
+
+class _ExportFolderSection extends StatefulWidget {
+  final AppProvider provider;
+  final bool isDark;
+  final L10n l10n;
+
+  const _ExportFolderSection({
+    required this.provider,
+    required this.isDark,
+    required this.l10n,
+  });
+
+  @override
+  State<_ExportFolderSection> createState() => _ExportFolderSectionState();
 }
+
+class _ExportFolderSectionState extends State<_ExportFolderSection> {
+  bool _picking = false;
+
+  Future<void> _pickFolder() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+
+    final service = EntryExcelService();
+    try {
+      final picked = await service.pickTargetFolder();
+      if (!mounted) return;
+
+      if (picked == null) {
+        // ألغى المستخدم
+        return;
+      }
+
+      await widget.provider.setExportFolder(picked);
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تم اختيار مجلد الحفظ بنجاح ✅'),
+          backgroundColor: AppColors.success,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تعذّر اختيار المجلد: $e'),
+          backgroundColor: Colors.redAccent,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  Future<void> _resetFolder() async {
+    await widget.provider.setExportFolder(null);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('تمت إعادة التعيين للمجلد الافتراضي'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// يحوّل المسار لعرض أنيق (يختصر content:// الطويل)
+  String _displayPath(String raw) {
+    if (raw.startsWith('content://')) {
+      try {
+        final uri = Uri.parse(raw);
+        final last = uri.pathSegments.isNotEmpty
+            ? Uri.decodeComponent(uri.pathSegments.last)
+            : raw;
+        return last.replaceFirst('primary:', 'الذاكرة الداخلية/');
+      } catch (_) {
+        return raw;
+      }
+    }
+    return raw;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = widget.isDark;
+    final rawPath = widget.provider.exportFolder;
+    final hasCustom = rawPath != null && rawPath.isNotEmpty;
+
+    return _Section(
+      title: 'حفظ القيود',
+      isDark: isDark,
+      children: [
+        // ── صف الإعداد الرئيسي ──
+        _SettingRow(
+          isDark: isDark,
+          icon: Icons.folder_rounded,
+          title: 'مجلد حفظ ملفات Excel',
+          subtitle: hasCustom
+              ? 'مجلد مخصص — تم التحديد'
+              : 'افتراضي (مجلد التطبيق)',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _picking
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : IconButton(
+                      tooltip: 'اختيار مجلد',
+                      icon: const Icon(Icons.folder_open, size: 20),
+                      onPressed: kIsWeb ? null : _pickFolder,
+                    ),
+              if (hasCustom)
+                IconButton(
+                  tooltip: 'إعادة للافتراضي',
+                  icon: const Icon(Icons.restart_alt, size: 20),
+                  onPressed: _resetFolder,
+                ),
+            ],
+          ),
+        ),
+
+        // ── صندوق عرض المسار المختار ──
+        if (hasCustom)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(isDark ? 0.12 : 0.06),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.primary.withOpacity(0.25),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: AppColors.success,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'المسار المختار:',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: isDark
+                                ? AppColors.textSecondaryDark
+                                : AppColors.textSecondaryLight,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        SelectableText(
+                          _displayPath(rawPath),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontFamily: 'monospace',
+                            height: 1.4,
+                            color: isDark
+                                ? AppColors.textPrimaryDark
+                                : AppColors.textPrimaryLight,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+        // ── تنبيه على الويب ──
+        if (kIsWeb)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              '⚠️ اختيار المجلد غير متاح على الويب — يتم الحفظ في مجلد التنزيلات.',
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark
+                    ? AppColors.textSecondaryDark
+                    : AppColors.textSecondaryLight,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Language Selector
+// ─────────────────────────────────────────────────────────────────────────
 
 class _LanguageSelector extends StatelessWidget {
   final AppProvider provider;
@@ -257,6 +431,10 @@ class _LangBtn extends StatelessWidget {
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────
+// Section
+// ─────────────────────────────────────────────────────────────────────────
+
 class _Section extends StatelessWidget {
   final String title;
   final bool isDark;
@@ -316,6 +494,10 @@ class _Section extends StatelessWidget {
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// Setting Row
+// ─────────────────────────────────────────────────────────────────────────
 
 class _SettingRow extends StatelessWidget {
   final bool isDark;
@@ -381,6 +563,10 @@ class _SettingRow extends StatelessWidget {
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// Rule Row
+// ─────────────────────────────────────────────────────────────────────────
 
 class _RuleRow extends StatelessWidget {
   final Rule rule;
