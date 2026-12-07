@@ -116,23 +116,6 @@ jobs:
           }
 
           subprojects {
-              plugins.withId("com.android.library") {
-                  extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
-                      if (compileSdk == null) {
-                          compileSdk = 36
-                      }
-                  }
-              }
-              plugins.withId("com.android.application") {
-                  extensions.configure<com.android.build.gradle.AppExtension>("android") {
-                      if (compileSdkVersion == null) {
-                          compileSdkVersion(36)
-                      }
-                  }
-              }
-          }
-
-          subprojects {
               project.evaluationDependsOn(":app")
           }
 
@@ -184,33 +167,6 @@ jobs:
               cp android/app/src/main/res/mipmap-hdpi/ic_launcher.png android/app/src/main/res/mipmap-$d/ic_launcher.png 2>/dev/null || true
             fi
           done
-
-      - name: Verify build.gradle.kts
-        run: |
-          APP_GRADLE="android/app/build.gradle.kts"
-          if [ ! -f "$APP_GRADLE" ]; then
-            echo "ERROR: $APP_GRADLE not found"
-            find android/app -maxdepth 2 -type f 2>/dev/null || true
-            exit 1
-          fi
-          echo "=== Original build.gradle.kts ==="
-          cat "$APP_GRADLE"
-          grep -q "android {" "$APP_GRADLE" || { echo "ERROR: android block missing"; exit 1; }
-          grep -q "defaultConfig" "$APP_GRADLE" || { echo "ERROR: defaultConfig missing"; exit 1; }
-          grep -q "buildTypes" "$APP_GRADLE" || { echo "ERROR: buildTypes missing"; exit 1; }
-          echo "OK: structure validated"
-
-      - name: Apply size optimizations
-        run: |
-          APP_GRADLE="android/app/build.gradle.kts"
-          cp "$APP_GRADLE" "$APP_GRADLE.bak"
-          python3 -c "import re,sys; p='$APP_GRADLE'; c=open(p).read(); fs=lambda t,n:(re.search(r'\b'+n+r'\s*\{',t).end()-1) if re.search(r'\b'+n+r'\s*\{',t) else None; fe=lambda t,i:(lambda d,idx:[idx for idx in range(i,len(t)) if (d:=d+(1 if t[idx]=='{' else -1 if t[idx]=='}' else 0))==0][0]+1)(0,i); ind=lambda t,i:re.match(r'[ \t]*',t[t.rfind(chr(10),0,i)+1:]).group(0); c=re.sub(r'^\s*isMinifyEnabled\s*=\s*(true|false)\s*$\n?','',c,flags=re.MULTILINE); c=re.sub(r'^\s*isShrinkResources\s*=\s*(true|false)\s*$\n?','',c,flags=re.MULTILINE); c=re.sub(r'^\s*proguardFiles\s*\([^)]*\)\s*\n?','',c,flags=re.MULTILINE|re.DOTALL); c=re.sub(r'^\s*proguardFiles\s*[^\n]*\n?','',c,flags=re.MULTILINE); n=fs(c,'ndk'); c=(c[:n]+'{}'+c[fe(c,n):]) if n is not None else c; c=re.sub(r'\n\s*ndk\s*\{\s*\}\s*\n?','\n',c); c=re.sub(r'ndk\s*\{\s*\}','',c); d=fs(c,'defaultConfig'); sys.exit('no defaultConfig') if d is None else None; i=ind(c,d)+'    '; c=c[:d+1]+chr(10)+i+'ndk {'+chr(10)+i+'    abiFilters += listOf(\"arm64-v8a\")'+chr(10)+i+'}'+chr(10)+c[d+1:]; r=fs(c,'release'); sys.exit('no release') if r is None else None; i=ind(c,r)+'    '; c=c[:r+1]+chr(10)+i+'isMinifyEnabled = true'+chr(10)+i+'isShrinkResources = true'+chr(10)+i+'proguardFiles('+chr(10)+i+'    getDefaultProguardFile(\"proguard-android-optimize.txt\"),'+chr(10)+i+'    \"proguard-rules.pro\"'+chr(10)+i+')'+chr(10)+c[r+1:]; open(p,'w').write(c); print('OK patched')"
-          echo "=== Modified build.gradle.kts ==="
-          cat "$APP_GRADLE"
-          grep -q "isMinifyEnabled = true" "$APP_GRADLE" || { echo "ERROR: isMinifyEnabled missing"; exit 1; }
-          grep -q "isShrinkResources = true" "$APP_GRADLE" || { echo "ERROR: isShrinkResources missing"; exit 1; }
-          grep -q 'abiFilters += listOf("arm64-v8a")' "$APP_GRADLE" || { echo "ERROR: abiFilters missing"; exit 1; }
-          echo "OK: optimizations verified"
 
       - name: Write proguard-rules.pro
         run: |
