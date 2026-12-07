@@ -21,14 +21,17 @@ jobs:
       - name: Remove stale pubspec.lock
         run: rm -f pubspec.lock
 
-      - name: Debug - find record_android
+      - name: Verify no record_android in pubspec
         run: |
           echo "=== pubspec.yaml ==="
-          cat pubspec.yaml || true
-          echo "=== pubspec_mobile.yaml ==="
-          cat pubspec_mobile.yaml || true
-          echo "=== grep record ==="
-          grep -rn "record" pubspec*.yaml || true
+          cat pubspec.yaml
+          echo "=== Checking for record_android ==="
+          if grep -q "record_android" pubspec.yaml; then
+            echo "ERROR: record_android found in pubspec.yaml!"
+            grep -n "record_android" pubspec.yaml
+            exit 1
+          fi
+          echo "OK: no record_android found"
 
       - uses: actions/setup-java@v4
         with:
