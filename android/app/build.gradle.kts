@@ -14,7 +14,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.example.smart_maddaber"
+    namespace = "gamalsolutions.gamalprojects.smart_muddaber"
     compileSdk = 36
     ndkVersion = "27.0.12077973"
 
@@ -32,7 +32,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.smart_maddaber"
+        applicationId = "gamalsolutions.gamalprojects.smart_muddaber"
         minSdk = 24
         targetSdk = 36
         versionCode = flutter.versionCode
