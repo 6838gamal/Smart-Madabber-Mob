@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dart:html' as html;
+import 'package:url_launcher/url_launcher.dart';
 import '../providers/app_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
@@ -44,16 +44,30 @@ class _HelpScreenState extends State<HelpScreen> {
     return _formKey.currentState?.validate() ?? false;
   }
 
+  /// فتح رابط خارجي بأمان (بدون dart:html)
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open $url')),
+        );
+      }
+    }
+  }
+
   void _sendWhatsApp() {
     if (!_validate()) return;
     final text = Uri.encodeComponent(_buildMessage());
-    html.window.open('https://wa.me/967770000000?text=$text', '_blank');
+    _openUrl('https://wa.me/967770000000?text=$text');
   }
 
   void _sendTelegram() {
     if (!_validate()) return;
     final text = Uri.encodeComponent(_buildMessage());
-    html.window.open('https://t.me/smartadvisorye?start=$text', '_blank');
+    _openUrl('https://t.me/smartadvisorye?start=$text');
   }
 
   void _sendEmail() {
@@ -61,8 +75,7 @@ class _HelpScreenState extends State<HelpScreen> {
     final name = _nameCtrl.text.trim();
     final msg = Uri.encodeComponent(_msgCtrl.text.trim());
     final subject = Uri.encodeComponent('Smart Advisor — رسالة من $name');
-    html.window
-        .open('mailto:support@smartadvisor.ye?subject=$subject&body=$msg', '_blank');
+    _openUrl('mailto:support@smartadvisor.ye?subject=$subject&body=$msg');
   }
 
   @override
