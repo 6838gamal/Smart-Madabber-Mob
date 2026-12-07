@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
+
 import '../models/resource.dart';
 import '../models/transaction.dart';
 import '../models/rule.dart';
@@ -7,8 +10,9 @@ import '../models/insight.dart';
 import '../models/account.dart';
 import '../models/journal_entry.dart';
 import '../models/cost_center.dart';
-import '../models/app_screen.dart';          // ✅ أُضيف: التعريف الموحد
-export '../models/app_screen.dart';   // ← يجعل AppScreen متاحاً لأي ملف يستورد app_provider
+import '../models/app_screen.dart';
+export '../models/app_screen.dart';
+
 import '../services/storage_service.dart';
 import '../engine/rules_engine.dart';
 import '../engine/seed_data.dart';
@@ -40,6 +44,7 @@ class AppProvider extends ChangeNotifier {
 
   // ── مجلد حفظ Excel ─────────────────────────────────────────
   String? _exportFolder;
+  String? _exportFolderError;
 
   // ── Getters ────────────────────────────────────────────────
   List<Resource> get resources => List.unmodifiable(_resources);
@@ -62,6 +67,7 @@ class AppProvider extends ChangeNotifier {
 
   // ✅ مجلد حفظ Excel
   String? get exportFolder => _exportFolder;
+  String? get exportFolderError => _exportFolderError;
 
   List<Insight> get activeInsights =>
       _insights.where((i) => i.isActive).toList()
@@ -127,9 +133,11 @@ class AppProvider extends ChangeNotifier {
     _journalEntries = await _storage.loadJournalEntries();
     _exportFolder = await _storage.loadExportFolder();
 
+    // ✅ التحقق من صلاحية المسار المحفوظ
+    await _validateExportFolder();
+
     if (_accounts.isEmpty) {
       _accounts = seedAccounts;
-      // لا نضيف القيود التجريبية إن وُجدت قيود محفوظة بالفعل
       if (_journalEntries.isEmpty) {
         _journalEntries = buildSeedJournalEntries();
       }
@@ -143,6 +151,34 @@ class AppProvider extends ChangeNotifier {
     _runEngine();
     _isLoading = false;
     notifyListeners();
+  }
+
+  /// يتحقق من صلاحية مجلد التصدير المحفوظ.
+  /// إذا كان غير صالح، يعيده للافتراضي (null).
+  Future<void> _validateExportFolder() async {
+    final path = _exportFolder;
+    if (path == null || path.trim().isEmpty) {
+      _exportFolder = null;
+      return;
+    }
+
+    // على Android قد يكون URI — لا يمكن التحقق منه بسهولة، نتركه
+    if (path.startsWith('content://')) {
+      return;
+    }
+
+    // مسار حقيقي — تأكد أن المجلد موجود
+    try {
+      final dir = Directory(path);
+      final exists = await dir.exists();
+      if (!exists) {
+        _exportFolder = null;
+        await _storage.saveExportFolder(null);
+      }
+    } catch (_) {
+      _exportFolder = null;
+      await _storage.saveExportFolder(null);
+    }
   }
 
   Future<void> _seedData() async {
@@ -183,10 +219,70 @@ class AppProvider extends ChangeNotifier {
   }
 
   // ── Export Folder (مجلد حفظ Excel) ✅ ─────────────────────
+
+  /// يضبط مجلد التصدير. مرّر null لإعادة التعيين للافتراضي.
   Future<void> setExportFolder(String? path) async {
-    _exportFolder = path;
-    await _storage.saveExportFolder(path);
+    _exportFolderError = null;
+
+    // مسح الحالة السابقة
+    final normalized = (path == null || path.trim().isEmpty) ? null : path.trim();
+
+    // تحقق من المسار إن كان حقيقيًا
+    if (normalized != null && !normalized.startsWith('content://')) {
+      try {
+        final dir = Directory(normalized);
+        if (!await dir.exists()) {
+          await dir.create(recursive: true);
+        }
+      } catch (e) {
+        _exportFolderError = 'تعذّر الوصول للمجلد: $e';
+        notifyListeners();
+        return;
+      }
+    }
+
+    _exportFolder = normalized;
+    try {
+      await _storage.saveExportFolder(normalized);
+    } catch (e) {
+      _exportFolderError = 'تعذّر حفظ الإعداد: $e';
+    }
     notifyListeners();
+  }
+
+  /// إعادة تعيين مجلد التصدير للافتراضي
+  Future<void> resetExportFolder() async {
+    await setExportFolder(null);
+  }
+
+  /// يُرجع مسارًا مقروءًا للعرض في الواجهة.
+  String get exportFolderDisplay {
+    final path = _exportFolder;
+    if (path == null || path.isEmpty) return 'افتراضي (مجلد التطبيق)';
+
+    if (!path.startsWith('content://')) return path;
+
+    // محاولة استخراج اسم مجلد مقروء من URI
+    try {
+      final uri = Uri.parse(path);
+      if (uri.pathSegments.isNotEmpty) {
+        final last = Uri.decodeComponent(uri.pathSegments.last);
+        return last.replaceFirst('primary:', 'الذاكرة الداخلية/');
+      }
+    } catch (_) {}
+    return path;
+  }
+
+  /// يتحقق إذا كان المجلد المخصص صالحًا للاستخدام الآن.
+  Future<bool> isExportFolderValid() async {
+    final path = _exportFolder;
+    if (path == null || path.isEmpty) return true; // الافتراضي دائمًا صالح
+    if (path.startsWith('content://')) return true; // لا يمكن التحقق
+    try {
+      return await Directory(path).exists();
+    } catch (_) {
+      return false;
+    }
   }
 
   // ── Navigation ────────────────────────────────────────────
