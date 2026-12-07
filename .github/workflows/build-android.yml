@@ -29,8 +29,6 @@ jobs:
           cat pubspec_mobile.yaml || true
           echo "=== grep record ==="
           grep -rn "record" pubspec*.yaml || true
-          echo "=== pubspec.lock ==="
-          cat pubspec.lock 2>/dev/null | grep -A2 record || echo "no lock"
 
       - uses: actions/setup-java@v4
         with:
@@ -73,63 +71,72 @@ jobs:
           FLUTTER_ROOT=$(dirname $(dirname $(which flutter)))
           printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_SDK_ROOT" "$FLUTTER_ROOT" > android/local.properties
           printf 'org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G\nandroid.useAndroidX=true\nandroid.enableJetifier=true\nandroid.suppressUnsupportedCompileSdk=36\n' > android/gradle.properties
-          printf '%s\n' \
-'pluginManagement {' \
-'    val flutterSdkPath = run {' \
-'        val properties = java.util.Properties()' \
-'        file("local.properties").inputStream().use { properties.load(it) }' \
-'        val path = properties.getProperty("flutter.sdk")' \
-'        require(path != null) { "flutter.sdk not set in local.properties" }' \
-'        path' \
-'    }' \
-'    includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")' \
-'    repositories {' \
-'        google()' \
-'        mavenCentral()' \
-'        gradlePluginPortal()' \
-'    }' \
-'}' \
-'plugins {' \
-'    id("dev.flutter.flutter-plugin-loader") version "1.0.0"' \
-'    id("com.android.application") version "8.7.0" apply false' \
-'    id("org.jetbrains.kotlin.android") version "1.8.22" apply false' \
-'}' \
-'include(":app")' > android/settings.gradle.kts
-          printf '%s\n' \
-'allprojects {' \
-'    repositories {' \
-'        google()' \
-'        mavenCentral()' \
-'    }' \
-'}' \
-'val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../../build").get()' \
-'rootProject.layout.buildDirectory.value(newBuildDir)' \
-'subprojects {' \
-'    val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)' \
-'    project.layout.buildDirectory.value(newSubprojectBuildDir)' \
-'}' \
-'subprojects {' \
-'    plugins.withId("com.android.library") {' \
-'        extensions.configure<com.android.build.gradle.LibraryExtension>("android") {' \
-'            if (compileSdk == null) {' \
-'                compileSdk = 36' \
-'            }' \
-'        }' \
-'    }' \
-'    plugins.withId("com.android.application") {' \
-'        extensions.configure<com.android.build.gradle.AppExtension>("android") {' \
-'            if (compileSdkVersion == null) {' \
-'                compileSdkVersion(36)' \
-'            }' \
-'        }' \
-'    }' \
-'}' \
-'subprojects {' \
-'    project.evaluationDependsOn(":app")' \
-'}' \
-'tasks.register<Delete>("clean") {' \
-'    delete(rootProject.layout.buildDirectory)' \
-'}' > android/build.gradle.kts
+
+          cat > android/settings.gradle.kts <<'EOF'
+          pluginManagement {
+              val flutterSdkPath = run {
+                  val properties = java.util.Properties()
+                  file("local.properties").inputStream().use { properties.load(it) }
+                  val path = properties.getProperty("flutter.sdk")
+                  require(path != null) { "flutter.sdk not set in local.properties" }
+                  path
+              }
+              includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          plugins {
+              id("dev.flutter.flutter-plugin-loader") version "1.0.0"
+              id("com.android.application") version "8.7.0" apply false
+              id("org.jetbrains.kotlin.android") version "1.8.22" apply false
+          }
+          include(":app")
+          EOF
+
+          cat > android/build.gradle.kts <<'EOF'
+          allprojects {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../../build").get()
+          rootProject.layout.buildDirectory.value(newBuildDir)
+
+          subprojects {
+              val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
+              project.layout.buildDirectory.value(newSubprojectBuildDir)
+          }
+
+          subprojects {
+              plugins.withId("com.android.library") {
+                  extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
+                      if (compileSdk == null) {
+                          compileSdk = 36
+                      }
+                  }
+              }
+              plugins.withId("com.android.application") {
+                  extensions.configure<com.android.build.gradle.AppExtension>("android") {
+                      if (compileSdkVersion == null) {
+                          compileSdkVersion(36)
+                      }
+                  }
+              }
+          }
+
+          subprojects {
+              project.evaluationDependsOn(":app")
+          }
+
+          tasks.register<Delete>("clean") {
+              delete(rootProject.layout.buildDirectory)
+          }
+          EOF
 
       - name: Download Gradle Wrapper 8.3
         run: |
