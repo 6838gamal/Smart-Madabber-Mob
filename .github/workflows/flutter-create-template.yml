@@ -1,0 +1,296 @@
+name: Create Flutter Windows Template
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_name:
+        description: 'اسم المشروع (lowercase, underscores only)'
+        required: true
+        default: 'smart_mudabber'
+      org:
+        description: 'Organization (reverse domain)'
+        required: true
+        default: 'com.example'
+      flutter_version:
+        description: 'Flutter version'
+        required: true
+        default: '3.27.0'
+      include_all_platforms:
+        description: 'Include all platforms (android, ios, web, windows, linux, macos)'
+        required: true
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+jobs:
+  create-template:
+    name: Create Flutter Template (all platforms + windows)
+    runs-on: windows-2022
+
+    steps:
+      # ============================================================
+      # 0) Checkout (فقط لقراءة أي ملفات موجودة إن أردت)
+      # ============================================================
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ============================================================
+      # 1) تجهيز Flutter
+      # ============================================================
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ github.event.inputs.flutter_version }}
+          channel: 'stable'
+          cache: false
+
+      - name: Check Flutter
+        run: flutter --version
+
+      - name: Enable all desktop platforms
+        run: |
+          flutter config --enable-windows-desktop
+          flutter config --enable-linux-desktop
+          flutter config --enable-macos-desktop
+          flutter config --enable-web
+
+      # ============================================================
+      # 2) إنشاء المشروع في مجلد منفصل
+      # ============================================================
+      - name: Create Flutter project (all platforms)
+        shell: pwsh
+        run: |
+          $projectName = "${{ github.event.inputs.project_name }}"
+          $org = "${{ github.event.inputs.org }}"
+          $allPlatforms = "${{ github.event.inputs.include_all_platforms }}"
+
+          Write-Host "Project: $projectName"
+          Write-Host "Org: $org"
+          Write-Host "All platforms: $allPlatforms"
+
+          # تحقق من صحة اسم المشروع
+          if ($projectName -notmatch '^[a-z][a-z0-9_]*$') {
+            Write-Error "Invalid project_name: must be lowercase letters, digits, underscores, start with letter"
+            exit 1
+          }
+
+          $outDir = "template_$projectName"
+          if (Test-Path $outDir) { Remove-Item -Recurse -Force $outDir }
+
+          if ($allPlatforms -eq 'true') {
+            Write-Host "Creating project with ALL platforms..."
+            flutter create --org $org --project-name $projectName --platforms=android,ios,web,windows,linux,macos $outDir
+          } else {
+            Write-Host "Creating project with Windows only..."
+            flutter create --org $org --project-name $projectName --platforms=windows $outDir
+          }
+
+          Write-Host "=== Created structure ==="
+          Get-ChildItem $outDir | Select-Object Name, Mode
+
+          Write-Host "=== Platform folders ==="
+          foreach ($p in @('android','ios','web','windows','linux','macos')) {
+            $exists = Test-Path (Join-Path $outDir $p)
+            Write-Host ("  {0,-10} : {1}" -f $p, $(if ($exists) { 'OK' } else { 'MISSING' }))
+          }
+
+      # ============================================================
+      # 3) إضافة حزم مفيدة للقالب (اختياري)
+      # ============================================================
+      - name: Add common dependencies to pubspec.yaml
+        shell: pwsh
+        run: |
+          $pubspec = "template_${{ github.event.inputs.project_name }}\pubspec.yaml"
+          if (-not (Test-Path $pubspec)) { Write-Error "pubspec.yaml not found"; exit 1 }
+
+          # أضف حزم شائعة تحت dependencies (إن لم تكن موجودة)
+          $content = Get-Content $pubspec -Raw
+          if ($content -notmatch 'cupertino_icons:') {
+            $content = $content -replace '(?m)^(dependencies:\s*\r?\n)', "`$1  cupertino_icons: ^1.0.8`r`n"
+          }
+          if ($content -notmatch 'intl:') {
+            $content = $content -replace '(?m)^(dependencies:\s*\r?\n)', "`$1  intl: ^0.20.2`r`n"
+          }
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) $pubspec), $content, (New-Object System.Text.UTF8Encoding $false))
+          Write-Host "Updated pubspec.yaml"
+          Get-Content $pubspec | Select-Object -First 40
+
+      # ============================================================
+      # 4) pub get داخل مجلد القالب
+      # ============================================================
+      - name: Get dependencies
+        shell: pwsh
+        working-directory: template_${{ github.event.inputs.project_name }}
+        run: flutter pub get
+
+      # ============================================================
+      # 5) إضافة ملف README للقالب
+      # ============================================================
+      - name: Write template README
+        shell: pwsh
+        run: |
+          $readme = @"
+          # Flutter Template - ${{ github.event.inputs.project_name }}
+
+          Generated by GitHub Actions.
+
+          ## Platforms included
+          - android
+          - ios
+          - web
+          - windows
+          - linux
+          - macos
+
+          ## How to use
+          1. Extract this ZIP
+          2. Rename the folder to your project name
+          3. Update ``pubspec.yaml`` (name, description, version)
+          4. Run ``flutter pub get``
+          5. Build for your target platform:
+             - Windows: ``flutter build windows --release``
+             - Android: ``flutter build apk --release``
+             - Web: ``flutter build web --release``
+
+          ## Flutter version
+          ${{ github.event.inputs.flutter_version }}
+
+          ## Organization
+          ${{ github.event.inputs.org }}
+          "@
+          Set-Content -Path "template_${{ github.event.inputs.project_name }}\TEMPLATE_README.md" -Value $readme -Encoding utf8NoBOM
+
+      # ============================================================
+      # 6) تنظيف ملفات غير مرغوبة
+      # ============================================================
+      - name: Cleanup template
+        shell: pwsh
+        run: |
+          $dir = "template_${{ github.event.inputs.project_name }}"
+          $toRemove = @(
+            "$dir\.dart_tool",
+            "$dir\build",
+            "$dir\.idea",
+            "$dir\test\widget_test.dart",
+            "$dir\.flutter-plugins",
+            "$dir\.flutter-plugins-dependencies",
+            "$dir\pubspec.lock"
+          )
+          foreach ($p in $toRemove) {
+            if (Test-Path $p) {
+              Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue
+              Write-Host "Removed: $p"
+            }
+          }
+          Get-ChildItem -Path $dir -Filter "*.iml" -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+          Write-Host "Cleanup done."
+
+      # ============================================================
+      # 7) التحقق من سلامة مجلد windows/
+      # ============================================================
+      - name: Verify windows/ structure
+        shell: pwsh
+        run: |
+          $win = "template_${{ github.event.inputs.project_name }}\windows"
+          if (-not (Test-Path $win)) { Write-Error "windows/ folder missing!"; exit 1 }
+
+          Write-Host "=== windows/ contents ==="
+          Get-ChildItem $win -Recurse -Depth 2 | Select-Object FullName
+
+          $required = @(
+            "$win\runner\main.cpp",
+            "$win\runner\flutter_window.cpp",
+            "$win\runner\win32_window.cpp",
+            "$win\runner\CMakeLists.txt",
+            "$win\flutter\CMakeLists.txt",
+            "$win\CMakeLists.txt"
+          )
+          $missing = @()
+          foreach ($f in $required) {
+            if (-not (Test-Path $f)) { $missing += $f }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Error "Missing required windows files: $($missing -join ', ')"
+            exit 1
+          }
+          Write-Host "All required windows files present."
+
+      # ============================================================
+      # 8) ZIP القالب
+      # ============================================================
+      - name: Zip template
+        shell: pwsh
+        run: |
+          $dir = "template_${{ github.event.inputs.project_name }}"
+          $zip = "flutter-template-${{ github.event.inputs.project_name }}-all-platforms.zip"
+          Compress-Archive -Path "$dir\*" -DestinationPath $zip -Force
+          Get-Item $zip | Select-Object Name, Length
+
+      - name: Zip windows-only template
+        shell: pwsh
+        run: |
+          $dir = "template_${{ github.event.inputs.project_name }}"
+          $winZip = "flutter-template-${{ github.event.inputs.project_name }}-windows-only.zip"
+          $tmp = "tmp_win_only"
+          if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
+          New-Item -ItemType Directory -Path $tmp | Out-Null
+
+          # انسخ الملفات الأساسية + windows فقط
+          Copy-Item "$dir\pubspec.yaml" $tmp
+          Copy-Item "$dir\analysis_options.yaml" $tmp -ErrorAction SilentlyContinue
+          Copy-Item "$dir\lib" $tmp -Recurse
+          Copy-Item "$dir\windows" $tmp -Recurse
+          Copy-Item "$dir\TEMPLATE_README.md" $tmp -ErrorAction SilentlyContinue
+
+          Compress-Archive -Path "$tmp\*" -DestinationPath $winZip -Force
+          Remove-Item -Recurse -Force $tmp
+          Get-Item $winZip | Select-Object Name, Length
+
+      # ============================================================
+      # 9) رفع Artifacts
+      # ============================================================
+      - name: Upload full template ZIP (all platforms)
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-template-all-platforms
+          path: flutter-template-${{ github.event.inputs.project_name }}-all-platforms.zip
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload windows-only template ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-template-windows-only
+          path: flutter-template-${{ github.event.inputs.project_name }}-windows-only.zip
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload raw template folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-template-raw
+          path: template_${{ github.event.inputs.project_name }}/
+          retention-days: 30
+          if-no-files-found: error
+
+      # ============================================================
+      # 10) ملخص
+      # ============================================================
+      - name: Summary
+        shell: pwsh
+        run: |
+          Write-Host "=========================================="
+          Write-Host " TEMPLATE CREATED SUCCESSFULLY"
+          Write-Host "=========================================="
+          Write-Host "Project: ${{ github.event.inputs.project_name }}"
+          Write-Host "Org: ${{ github.event.inputs.org }}"
+          Write-Host "Flutter: ${{ github.event.inputs.flutter_version }}"
+          Write-Host ""
+          Write-Host "Artifacts:"
+          Write-Host "  1) flutter-template-all-platforms.zip"
+          Write-Host "  2) flutter-template-windows-only.zip"
+          Write-Host "  3) flutter-template-raw/"
+          Write-Host ""
+          Write-Host "Download from the Actions run page -> Artifacts section."
