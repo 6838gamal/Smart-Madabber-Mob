@@ -58,14 +58,15 @@ jobs:
       - name: Accept Android Licenses
         run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
-      - name: Install Android SDK 35 and 36
+      - name: Install Android SDK 35, 36 and NDK 27
         run: |
           yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-35" \
             "platforms;android-36" \
             "build-tools;35.0.0" \
             "build-tools;36.0.0" \
-            "platform-tools" > /dev/null
+            "platform-tools" \
+            "ndk;27.0.12077973" > /dev/null
 
       - uses: subosito/flutter-action@v2
         with:
@@ -226,7 +227,7 @@ jobs:
           android {
               namespace = "com.example.smart_madabber"
               compileSdk = 36
-              ndkVersion = flutter.ndkVersion
+              ndkVersion = "27.0.12077973"
 
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -239,7 +240,7 @@ jobs:
 
               defaultConfig {
                   applicationId = "com.example.smart_madabber"
-                  minSdk = 21
+                  minSdk = 24
                   targetSdk = 36
                   versionCode = flutter.versionCode
                   versionName = flutter.versionName
