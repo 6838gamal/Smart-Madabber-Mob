@@ -404,7 +404,6 @@ jobs:
           if ([string]::IsNullOrEmpty($exeName)) { Write-Error "ACTUAL_EXE not set"; exit 1 }
           Write-Host "Generating installer.iss for: $exeName"
 
-          # تحقق من وجود الأيقونة
           $iconLine = ""
           if (Test-Path "windows\runner\resources\app_icon.ico") {
             $iconLine = "SetupIconFile=windows\runner\resources\app_icon.ico"
@@ -413,44 +412,46 @@ jobs:
             Write-Host "No app_icon.ico - skipping SetupIconFile."
           }
 
-          $iss = @"
-[Setup]
-AppId={{8F3B2C1A-4D5E-4F6A-9B7C-1D2E3F4A5B6C}
-AppName=Smart Mudabber
-AppVersion=1.0.0
-AppPublisher=Smart Mudabber
-DefaultDirName={autopf}\Smart Mudabber
-DefaultGroupName=Smart Mudabber
-DisableProgramGroupPage=yes
-OutputDir=build\installer
-OutputBaseFilename=Smart-Mudabber-Setup-1.0.0
-Compression=lzma2/ultra64
-SolidCompression=yes
-WizardStyle=modern
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
-PrivilegesRequired=admin
-UninstallDisplayIcon={app}\$exeName
-$iconLine
+          $issLines = @(
+            '[Setup]'
+            'AppId={{8F3B2C1A-4D5E-4F6A-9B7C-1D2E3F4A5B6C}'
+            'AppName=Smart Mudabber'
+            'AppVersion=1.0.0'
+            'AppPublisher=Smart Mudabber'
+            'DefaultDirName={autopf}\Smart Mudabber'
+            'DefaultGroupName=Smart Mudabber'
+            'DisableProgramGroupPage=yes'
+            'OutputDir=build\installer'
+            'OutputBaseFilename=Smart-Mudabber-Setup-1.0.0'
+            'Compression=lzma2/ultra64'
+            'SolidCompression=yes'
+            'WizardStyle=modern'
+            'ArchitecturesAllowed=x64compatible'
+            'ArchitecturesInstallIn64BitMode=x64compatible'
+            'PrivilegesRequired=admin'
+            ('UninstallDisplayIcon={app}\' + $exeName)
+            $iconLine
+            ''
+            '[Languages]'
+            'Name: "english"; MessagesFile: "compiler:Default.isl"'
+            ''
+            '[Tasks]'
+            'Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked'
+            ''
+            '[Files]'
+            'Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs'
+            ''
+            '[Icons]'
+            'Name: "{group}\Smart Mudabber"; Filename: "{app}\' + $exeName + '"'
+            'Name: "{group}\{cm:UninstallProgram,Smart Mudabber}"; Filename: "{uninstallexe}"'
+            'Name: "{autodesktop}\Smart Mudabber"; Filename: "{app}\' + $exeName + '"; Tasks: desktopicon'
+            ''
+            '[Run]'
+            'Filename: "{app}\' + $exeName + '"; Description: "{cm:LaunchProgram,Smart Mudabber}"; Flags: nowait postinstall skipifsilent'
+          )
 
-[Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
-
-[Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-
-[Files]
-Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-
-[Icons]
-Name: "{group}\Smart Mudabber"; Filename: "{app}\$exeName"
-Name: "{group}\{cm:UninstallProgram,Smart Mudabber}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Smart Mudabber"; Filename: "{app}\$exeName"; Tasks: desktopicon
-
-[Run]
-Filename: "{app}\$exeName"; Description: "{cm:LaunchProgram,Smart Mudabber}"; Flags: nowait postinstall skipifsilent
-"@
-          Set-Content -Path "installer.iss" -Value $iss -Encoding utf8NoBOM
+          $issContent = ($issLines -join "`r`n")
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) "installer.iss"), $issContent, (New-Object System.Text.UTF8Encoding $false))
           Write-Host "installer.iss generated."
           Get-Content installer.iss
 
