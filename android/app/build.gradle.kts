@@ -14,7 +14,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "gamalsolutions.gamalprojects.smart_muddaber"
+    namespace = "gamalsolutions.gamalprojects.smart_mudabber"
     compileSdk = 36
     ndkVersion = "27.0.12077973"
 
@@ -32,7 +32,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "gamalsolutions.gamalprojects.smart_muddaber"
+        applicationId = "gamalsolutions.gamalprojects.smart_mudabber"
         minSdk = 24
         targetSdk = 36
         versionCode = flutter.versionCode
@@ -51,8 +51,8 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
