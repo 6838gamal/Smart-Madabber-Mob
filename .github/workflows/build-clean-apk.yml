@@ -1,4 +1,4 @@
-name: Smart Madabber Build clean APK
+name: Smart Madabber Build APK
 
 on:
   workflow_dispatch:
@@ -11,6 +11,10 @@ jobs:
     env:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       ANDROID_HOME: /usr/local/lib/android/sdk
+      KEYSTORE_PATH: ${{ github.workspace }}/android/app/keystore.jks
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
     steps:
       - uses: actions/checkout@v4
@@ -174,6 +178,91 @@ jobs:
             printf '%s\n' '-keepclassmembers class kotlinx.coroutines.** { *; }' '-keep class kotlinx.coroutines.** { *; }' '-dontwarn kotlinx.coroutines.**' '-keep class io.flutter.** { *; }' '-keep class io.flutter.plugins.** { *; }' '-keep class io.flutter.embedding.** { *; }' '-dontwarn io.flutter.**' '-dontwarn org.jetbrains.**' '-dontwarn javax.annotation.**' '-dontwarn kotlin.**' '-keepclasseswithmembernames class * {' '    native <methods>;' '}' > android/app/proguard-rules.pro
           fi
 
+      - name: Decode keystore
+        run: |
+          if [ -z "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "ERROR: KEYSTORE_BASE64 secret is not set!"
+            exit 1
+          fi
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$KEYSTORE_PATH"
+          ls -lh "$KEYSTORE_PATH"
+
+      - name: Write signing config into app/build.gradle.kts
+        run: |
+          cat > android/app/build.gradle.kts <<'EOF'
+          import java.util.Properties
+          import java.io.FileInputStream
+
+          plugins {
+              id("com.android.application")
+              id("kotlin-android")
+              id("dev.flutter.flutter-gradle-plugin")
+          }
+
+          val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+
+          android {
+              namespace = "com.example.smart_madabber"
+              compileSdk = 36
+              ndkVersion = flutter.ndkVersion
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = JavaVersion.VERSION_17.toString()
+              }
+
+              defaultConfig {
+                  applicationId = "com.example.smart_madabber"
+                  minSdk = 21
+                  targetSdk = 36
+                  versionCode = flutter.versionCode
+                  versionName = flutter.versionName
+              }
+
+              signingConfigs {
+                  create("release") {
+                      val ksPath = System.getenv("KEYSTORE_PATH")
+                      val ksPassword = System.getenv("KEYSTORE_PASSWORD")
+                      val keyAlias = System.getenv("KEY_ALIAS")
+                      val keyPassword = System.getenv("KEY_PASSWORD")
+                      require(!ksPath.isNullOrBlank()) { "KEYSTORE_PATH env is missing" }
+                      require(!ksPassword.isNullOrBlank()) { "KEYSTORE_PASSWORD env is missing" }
+                      require(!keyAlias.isNullOrBlank()) { "KEY_ALIAS env is missing" }
+                      require(!keyPassword.isNullOrBlank()) { "KEY_PASSWORD env is missing" }
+                      storeFile = file(ksPath)
+                      storePassword = ksPassword
+                      this.keyAlias = keyAlias
+                      this.keyPassword = keyPassword
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      signingConfig = signingConfigs.getByName("release")
+                      isMinifyEnabled = true
+                      isShrinkResources = true
+                      proguardFiles(
+                          getDefaultProguardFile("proguard-android-optimize.txt"),
+                          "proguard-rules.pro"
+                      )
+                  }
+              }
+          }
+
+          flutter {
+              source = "../.."
+          }
+          EOF
+          echo "=== app/build.gradle.kts written ==="
+
       - name: Flutter Clean
         run: flutter clean
 
@@ -204,6 +293,14 @@ jobs:
           else
             echo "No APK found"
             exit 1
+          fi
+
+      - name: Verify APK signature
+        if: always()
+        run: |
+          if [ -f dist/app-release.apk ]; then
+            APKSIGNER=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner | sort -V | tail -n 1)
+            "$APKSIGNER" verify --print-certs dist/app-release.apk || true
           fi
 
       - name: Upload APK
