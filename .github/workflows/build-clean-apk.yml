@@ -1,4 +1,4 @@
-name: Smart Madabber Build clean APK
+name: Smart Madabber Build APK
 
 on:
   workflow_dispatch:
@@ -183,9 +183,79 @@ jobs:
 
       - name: Write proguard-rules.pro
         run: |
-          if [ ! -f android/app/proguard-rules.pro ]; then
-            printf '%s\n' '-keepclassmembers class kotlinx.coroutines.** { *; }' '-keep class kotlinx.coroutines.** { *; }' '-dontwarn kotlinx.coroutines.**' '-keep class io.flutter.** { *; }' '-keep class io.flutter.plugins.** { *; }' '-keep class io.flutter.embedding.** { *; }' '-dontwarn io.flutter.**' '-dontwarn org.jetbrains.**' '-dontwarn javax.annotation.**' '-dontwarn kotlin.**' '-keepclasseswithmembernames class * {' '    native <methods>;' '}' > android/app/proguard-rules.pro
-          fi
+          cat > android/app/proguard-rules.pro <<'EOF'
+          # Flutter
+          -keep class io.flutter.** { *; }
+          -keep class io.flutter.plugins.** { *; }
+          -keep class io.flutter.embedding.** { *; }
+          -dontwarn io.flutter.**
+
+          # Kotlin / Coroutines
+          -keep class kotlin.** { *; }
+          -keep class kotlinx.** { *; }
+          -keepclassmembers class kotlinx.coroutines.** { *; }
+          -dontwarn kotlin.**
+          -dontwarn kotlinx.**
+          -dontwarn org.jetbrains.**
+
+          # AndroidX / Jetifier
+          -keep class androidx.** { *; }
+          -dontwarn androidx.**
+
+          # flutter_tts
+          -keep class com.eyedeadevelopment.fluttertts.** { *; }
+          -keep class com.eyedeadevelopment.fluttertts.FlutterTtsPlugin { *; }
+          -dontwarn com.eyedeadevelopment.fluttertts.**
+
+          # audioplayers
+          -keep class xyz.luan.audioplayers.** { *; }
+          -dontwarn xyz.luan.audioplayers.**
+
+          # file_picker
+          -keep class com.mr.flutter.plugin.filepicker.** { *; }
+          -dontwarn com.mr.flutter.plugin.filepicker.**
+
+          # image_picker
+          -keep class io.flutter.plugins.imagepicker.** { *; }
+          -dontwarn io.flutter.plugins.imagepicker.**
+
+          # permission_handler
+          -keep class com.baseflow.permissionhandler.** { *; }
+          -dontwarn com.baseflow.permissionhandler.**
+
+          # shared_preferences
+          -keep class io.flutter.plugins.sharedpreferences.** { *; }
+          -dontwarn io.flutter.plugins.sharedpreferences.**
+
+          # url_launcher
+          -keep class io.flutter.plugins.urllauncher.** { *; }
+          -dontwarn io.flutter.plugins.urllauncher.**
+
+          # path_provider
+          -keep class io.flutter.plugins.pathprovider.** { *; }
+          -dontwarn io.flutter.plugins.pathprovider.**
+
+          # flutter_plugin_android_lifecycle
+          -keep class io.flutter.embedding.engine.plugins.lifecycle.** { *; }
+          -dontwarn io.flutter.embedding.engine.plugins.lifecycle.**
+
+          # Native methods
+          -keepclasseswithmembernames class * {
+              native <methods>;
+          }
+
+          # Enums / Parcelable / Serializable
+          -keepclassmembers enum * { *; }
+          -keep class * implements android.os.Parcelable { *; }
+          -keep class * implements java.io.Serializable { *; }
+
+          # JSON / reflection
+          -keepattributes Signature
+          -keepattributes *Annotation*
+          -keepattributes InnerClasses
+          -keepattributes EnclosingMethod
+          EOF
+          ls -lh android/app/proguard-rules.pro
 
       - name: Decode keystore
         run: |
@@ -259,7 +329,7 @@ jobs:
                   release {
                       signingConfig = signingConfigs.getByName("release")
                       isMinifyEnabled = true
-                      isShrinkResources = true
+                      isShrinkResources = false
                       proguardFiles(
                           getDefaultProguardFile("proguard-android-optimize.txt"),
                           "proguard-rules.pro"
@@ -336,6 +406,15 @@ jobs:
             exit 1
           fi
           echo "OK: signature matches"
+
+      - name: Upload mapping file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapping
+          path: build/app/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload APK
         if: always()
