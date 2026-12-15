@@ -1,0 +1,226 @@
+name: Smart Madabber Build APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build Lightweight Flutter APK (ARM64)
+    runs-on: ubuntu-latest
+
+    env:
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Mobile pubspec
+        run: cp pubspec_mobile.yaml pubspec.yaml
+
+      - name: Remove stale pubspec.lock
+        run: rm -f pubspec.lock
+
+      - name: Verify no record_android in pubspec
+        run: |
+          echo "=== pubspec.yaml ==="
+          cat pubspec.yaml
+          echo "=== Checking for record_android ==="
+          if grep -q "record_android" pubspec.yaml; then
+            echo "ERROR: record_android found in pubspec.yaml!"
+            grep -n "record_android" pubspec.yaml
+            exit 1
+          fi
+          echo "OK: no record_android found"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Configure Android SDK PATH
+        run: |
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$ANDROID_SDK_ROOT/platform-tools" >> $GITHUB_PATH
+
+      - name: Accept Android Licenses
+        run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Install Android SDK 35 and 36
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" \
+            "platforms;android-36" \
+            "build-tools;35.0.0" \
+            "build-tools;36.0.0" \
+            "platform-tools" > /dev/null
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      - name: Check Flutter
+        run: flutter --version
+
+      - name: Configure Flutter
+        run: |
+          flutter config --android-sdk "$ANDROID_SDK_ROOT"
+          flutter doctor -v || true
+
+      - name: Ensure Gradle files (Kotlin DSL)
+        run: |
+          FLUTTER_ROOT=$(dirname $(dirname $(which flutter)))
+          printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_SDK_ROOT" "$FLUTTER_ROOT" > android/local.properties
+          printf 'org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G\nandroid.useAndroidX=true\nandroid.enableJetifier=true\nandroid.suppressUnsupportedCompileSdk=36\n' > android/gradle.properties
+
+          cat > android/settings.gradle.kts <<'EOF'
+          pluginManagement {
+              val flutterSdkPath = run {
+                  val properties = java.util.Properties()
+                  file("local.properties").inputStream().use { properties.load(it) }
+                  val path = properties.getProperty("flutter.sdk")
+                  require(path != null) { "flutter.sdk not set in local.properties" }
+                  path
+              }
+              includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          plugins {
+              id("dev.flutter.flutter-plugin-loader") version "1.0.0"
+              id("com.android.application") version "8.7.0" apply false
+              id("org.jetbrains.kotlin.android") version "2.2.0" apply false
+          }
+          include(":app")
+          EOF
+
+          cat > android/build.gradle.kts <<'EOF'
+          allprojects {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../../build").get()
+          rootProject.layout.buildDirectory.value(newBuildDir)
+
+          subprojects {
+              val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
+              project.layout.buildDirectory.value(newSubprojectBuildDir)
+          }
+
+          subprojects {
+              project.evaluationDependsOn(":app")
+          }
+
+          tasks.register<Delete>("clean") {
+              delete(rootProject.layout.buildDirectory)
+          }
+          EOF
+
+      - name: Download Gradle Wrapper 8.3
+        run: |
+          cd android
+          if [ ! -f gradlew ] || [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            mkdir -p gradle/wrapper
+            printf 'distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.3-all.zip\n' > gradle/wrapper/gradle-wrapper.properties
+            curl -fsSL -o gradle/wrapper/gradle-wrapper.jar "https://raw.githubusercontent.com/gradle/gradle/v8.3.0/gradle/wrapper/gradle-wrapper.jar" || \
+            curl -fsSL -o gradle/wrapper/gradle-wrapper.jar "https://github.com/gradle/gradle/raw/v8.3.0/gradle/wrapper/gradle-wrapper.jar"
+            curl -fsSL -o gradlew "https://raw.githubusercontent.com/gradle/gradle/v8.3.0/gradlew" || \
+            curl -fsSL -o gradlew "https://github.com/gradle/gradle/raw/v8.3.0/gradlew"
+          fi
+          chmod +x gradlew
+          cd ..
+          ls -la android/gradlew
+
+      - name: Ensure Android resources
+        run: |
+          mkdir -p android/app/src/main/res/values
+          mkdir -p android/app/src/main/res/drawable
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do mkdir -p android/app/src/main/res/mipmap-$d; done
+
+          if [ ! -f android/app/src/main/res/values/styles.xml ]; then
+            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">' '        <item name="android:windowBackground">@drawable/launch_background</item>' '    </style>' '    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">' '        <item name="android:windowBackground">?android:colorBackground</item>' '    </style>' '</resources>' > android/app/src/main/res/values/styles.xml
+          fi
+
+          if [ ! -f android/app/src/main/res/drawable/launch_background.xml ]; then
+            printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">' '    <item android:drawable="@android:color/white" />' '</layer-list>' > android/app/src/main/res/drawable/launch_background.xml
+          fi
+
+          FLUTTER_ROOT=$(dirname $(dirname $(which flutter)))
+          DEFAULT_ICON="$FLUTTER_ROOT/packages/flutter_tools/templates/app_shared/android.tmpl/res/mipmap-hdpi/ic_launcher.png"
+          if [ ! -f android/app/src/main/res/mipmap-hdpi/ic_launcher.png ]; then
+            if [ -f "$DEFAULT_ICON" ]; then
+              cp "$DEFAULT_ICON" android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+            else
+              echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" | base64 -d > android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+            fi
+          fi
+          for d in mdpi xhdpi xxhdpi xxxhdpi; do
+            if [ ! -f android/app/src/main/res/mipmap-$d/ic_launcher.png ]; then
+              cp android/app/src/main/res/mipmap-hdpi/ic_launcher.png android/app/src/main/res/mipmap-$d/ic_launcher.png 2>/dev/null || true
+            fi
+          done
+
+      - name: Write proguard-rules.pro
+        run: |
+          if [ ! -f android/app/proguard-rules.pro ]; then
+            printf '%s\n' '-keepclassmembers class kotlinx.coroutines.** { *; }' '-keep class kotlinx.coroutines.** { *; }' '-dontwarn kotlinx.coroutines.**' '-keep class io.flutter.** { *; }' '-keep class io.flutter.plugins.** { *; }' '-keep class io.flutter.embedding.** { *; }' '-dontwarn io.flutter.**' '-dontwarn org.jetbrains.**' '-dontwarn javax.annotation.**' '-dontwarn kotlin.**' '-keepclasseswithmembernames class * {' '    native <methods>;' '}' > android/app/proguard-rules.pro
+          fi
+
+      - name: Flutter Clean
+        run: flutter clean
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Build Lightweight APK (ARM64)
+        run: |
+          flutter build apk \
+            --release \
+            --target-platform=android-arm64 \
+            --tree-shake-icons
+
+      - name: Locate outputs
+        if: always()
+        run: |
+          echo "========== APK =========="
+          find build -name "*.apk" -exec ls -lh {} \; 2>/dev/null || echo "no APK"
+
+      - name: Pick single APK
+        if: always()
+        run: |
+          mkdir -p dist
+          APK=$(find build/app/outputs -name "*.apk" | head -n 1)
+          if [ -n "$APK" ]; then
+            cp "$APK" dist/app-release.apk
+            ls -lh dist/app-release.apk
+          else
+            echo "No APK found"
+            exit 1
+          fi
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lightweight-release-apk
+          path: dist/app-release.apk
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build/
+            android/.gradle/
+          retention-days: 7
