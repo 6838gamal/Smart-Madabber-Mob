@@ -1,4 +1,4 @@
-name: Smart Madabber Build EXE
+name: Smart Mudabber Build EXE
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v4
 
       # ============================================================
-      # 1) تشخيص المستودع (pubspec_desktop + windows/)
+      # 1) تشخيص المستودع
       # ============================================================
       - name: Debug - list repo root
         shell: pwsh
@@ -39,7 +39,7 @@ jobs:
           }
 
       # ============================================================
-      # 2) التحقق من Visual Studio (windows-2022 = VS2022)
+      # 2) التحقق من Visual Studio
       # ============================================================
       - name: Verify Visual Studio version
         shell: pwsh
@@ -58,7 +58,7 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       # ============================================================
-      # 4) تجهيز Flutter 3.27.0 (يدعم VS2022 + intl 0.20.x)
+      # 4) تجهيز Flutter 3.27.0
       # ============================================================
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -74,7 +74,7 @@ jobs:
         run: flutter config --enable-windows-desktop
 
       # ============================================================
-      # 5) flutter clean قبل أي نسخ
+      # 5) flutter clean
       # ============================================================
       - name: Clean Flutter
         run: flutter clean
@@ -102,7 +102,7 @@ jobs:
         run: flutter pub get
 
       # ============================================================
-      # 8) WINDOWS_KEY.txt من Secret (إن وُجد)
+      # 8) WINDOWS_KEY.txt من Secret
       # ============================================================
       - name: Write WINDOWS_KEY.txt from secret
         shell: pwsh
@@ -118,16 +118,15 @@ jobs:
           }
 
       # ============================================================
-      # 9) إنشاء windows/ إن لم يوجد (بدون pub get)
+      # 9) إنشاء windows/ إن لم يوجد
       # ============================================================
       - name: Ensure windows/ platform folder
         shell: pwsh
         run: |
           if (-not (Test-Path "windows")) {
             Write-Host "Creating windows/ platform folder (no pub)..."
-            # استخرج اسم المشروع من pubspec.yaml
             $nameLine = Select-String -Path "pubspec.yaml" -Pattern '^name:\s*(.+)$' | Select-Object -First 1
-            $projectName = if ($nameLine) { $nameLine.Matches[0].Groups[1].Value.Trim() } else { "smart_madabber" }
+            $projectName = if ($nameLine) { $nameLine.Matches[0].Groups[1].Value.Trim() } else { "smart_mudabber" }
             Write-Host "Using project name: $projectName"
             flutter create --platforms=windows --project-name $projectName --no-pub .
           } else {
@@ -136,7 +135,7 @@ jobs:
           Get-ChildItem windows | Select-Object Name
 
       # ============================================================
-      # 10) تنظيف ملفات flutter create غير المرغوبة
+      # 10) تنظيف ملفات flutter create
       # ============================================================
       - name: Cleanup flutter create artifacts
         shell: pwsh
@@ -150,7 +149,7 @@ jobs:
           Write-Host "Cleanup done"
 
       # ============================================================
-      # 11) التحقق من manifest (إن وُجد)
+      # 11) التحقق من manifest
       # ============================================================
       - name: Validate manifest (if exists)
         shell: pwsh
@@ -158,31 +157,30 @@ jobs:
         run: |
           $manifest = "windows/runner/runner.exe.manifest"
           if (-not (Test-Path $manifest)) {
-            Write-Host "No runner.exe.manifest - skipping (Flutter default will be used)"
+            Write-Host "No runner.exe.manifest - skipping"
             exit 0
           }
-
           $bytes = [System.IO.File]::ReadAllBytes($manifest)
           if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-            Write-Error "BOM detected in manifest - removing BOM"
+            Write-Host "BOM detected - removing BOM"
             $content = Get-Content $manifest -Raw
             [System.IO.File]::WriteAllText((Resolve-Path $manifest), $content, (New-Object System.Text.UTF8Encoding $false))
           }
           Write-Host "Manifest OK (no BOM)"
 
       # ============================================================
-      # 12) تحديد mt.exe (للتضمين اللاحق)
+      # 12) تحديد mt.exe
       # ============================================================
       - name: Locate mt.exe
         shell: pwsh
         run: |
           $sdkRoot = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
-          if (-not (Test-Path $sdkRoot)) { Write-Error "Windows Kits bin not found at $sdkRoot"; exit 1 }
+          if (-not (Test-Path $sdkRoot)) { Write-Error "Windows Kits bin not found"; exit 1 }
           $mt = Get-ChildItem -Path $sdkRoot -Filter mt.exe -Recurse -ErrorAction SilentlyContinue |
                 Where-Object { $_.FullName -match '\\x64\\mt\.exe$' } |
                 Sort-Object FullName -Descending |
                 Select-Object -First 1
-          if (-not $mt) { Write-Error "mt.exe not found in Windows SDK"; exit 1 }
+          if (-not $mt) { Write-Error "mt.exe not found"; exit 1 }
           Write-Host "Using mt.exe: $($mt.FullName)"
           "MT_EXE=$($mt.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
@@ -199,22 +197,22 @@ jobs:
           Write-Host "Cleaned build, .dart_tool, pubspec.lock, windows/flutter/ephemeral"
 
       # ============================================================
-      # 14) إعادة pub get بعد التنظيف
+      # 14) إعادة pub get
       # ============================================================
       - name: Get dependencies (after clean)
         run: flutter pub get
 
       # ============================================================
-      # 15) تحليل ساكن (يفشل مبكراً بأخطاء واضحة)
+      # 15) تحليل ساكن
       # ============================================================
       - name: Static analysis (fail fast)
         shell: pwsh
         continue-on-error: true
         run: |
-          Write-Host "=== flutter analyze lib (non-fatal infos/warnings) ==="
+          Write-Host "=== flutter analyze lib ==="
           flutter analyze lib --no-fatal-infos --no-fatal-warnings 2>&1 | Tee-Object -FilePath flutter_analyze_full.log
           if ($LASTEXITCODE -ne 0) {
-            Write-Host "Static analysis failed (see log). Continuing to build to capture compiler errors..."
+            Write-Host "Static analysis failed (see log). Continuing..."
           } else {
             Write-Host "Static analysis passed."
           }
@@ -229,7 +227,7 @@ jobs:
           retention-days: 7
 
       # ============================================================
-      # 16) بناء Windows Release مع التقاط السجل
+      # 16) بناء Windows Release
       # ============================================================
       - name: Build Windows Release (capture full log)
         shell: pwsh
@@ -249,7 +247,7 @@ jobs:
           Write-Host "Build succeeded."
 
       # ============================================================
-      # 17) تضمين manifest في EXE (إن وُجد manifest مخصص)
+      # 17) تضمين manifest في EXE
       # ============================================================
       - name: Embed manifest into EXE (if custom manifest exists)
         shell: pwsh
@@ -257,25 +255,22 @@ jobs:
         run: |
           $manifest = "windows\runner\runner.exe.manifest"
           if (-not (Test-Path $manifest)) {
-            Write-Host "No custom manifest - skipping embed (Flutter default embedded by build)"
+            Write-Host "No custom manifest - skipping embed"
             exit 0
           }
-
           $exe = Get-ChildItem "build\windows\x64\runner\Release" -Filter "*.exe" -ErrorAction SilentlyContinue |
                  Where-Object { $_.Name -notmatch '^flutter_windows' } |
                  Select-Object -First 1
           if (-not $exe) { Write-Error "No EXE found"; exit 1 }
           Write-Host "Target EXE: $($exe.FullName)"
-
           $mt = $env:MT_EXE
           if (-not $mt -or -not (Test-Path $mt)) { Write-Error "MT_EXE not set"; exit 1 }
-
           & $mt -manifest $manifest -outputresource:"$($exe.FullName);#1"
           if ($LASTEXITCODE -ne 0) { Write-Error "mt.exe failed (exit $LASTEXITCODE)"; exit 1 }
           Write-Host "Manifest embedded into EXE."
 
       # ============================================================
-      # 18) التحقق من manifest داخل EXE (إن وُجد)
+      # 18) التحقق من manifest داخل EXE
       # ============================================================
       - name: Verify manifest in EXE (if custom manifest exists)
         shell: pwsh
@@ -283,21 +278,17 @@ jobs:
         run: |
           $manifest = "windows\runner\runner.exe.manifest"
           if (-not (Test-Path $manifest)) { Write-Host "No custom manifest - skipping verify"; exit 0 }
-
           $exe = Get-ChildItem "build\windows\x64\runner\Release" -Filter "*.exe" -ErrorAction SilentlyContinue |
                  Where-Object { $_.Name -notmatch '^flutter_windows' } |
                  Select-Object -First 1
           if (-not $exe) { Write-Error "EXE not found"; exit 1 }
-
           $mt = $env:MT_EXE
           & $mt -inputresource:"$($exe.FullName);#1" -out:extracted.manifest
           if ($LASTEXITCODE -ne 0) { Write-Error "Failed to extract manifest"; exit 1 }
-
           Write-Host "--- Extracted manifest ---"
           Get-Content extracted.manifest -Raw
-
           if ((Get-Content extracted.manifest -Raw) -notmatch 'requireAdministrator') {
-            Write-Warning "requireAdministrator NOT found in embedded manifest (may be intentional)"
+            Write-Warning "requireAdministrator NOT found (may be intentional)"
           } else {
             Write-Host "requireAdministrator confirmed."
           }
@@ -336,7 +327,7 @@ jobs:
           retention-days: 7
 
       # ============================================================
-      # 21) رفع raw build (النسخة المحمولة)
+      # 21) رفع raw build
       # ============================================================
       - name: Upload raw Windows build
         if: always()
@@ -356,43 +347,140 @@ jobs:
         run: |
           $src = "build\windows\x64\runner\Release"
           if (Test-Path $src) {
-            Compress-Archive -Path "$src\*" -DestinationPath "smart-madabber-windows-x64-portable.zip" -Force
-            Get-Item "smart-madabber-windows-x64-portable.zip" | Select-Object Name, Length
+            Compress-Archive -Path "$src\*" -DestinationPath "smart-mudabber-windows-x64-portable.zip" -Force
+            Get-Item "smart-mudabber-windows-x64-portable.zip" | Select-Object Name, Length
           }
 
       - name: Upload portable ZIP
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: smart-madabber-windows-x64-portable
-          path: smart-madabber-windows-x64-portable.zip
+          name: smart-mudabber-windows-x64-portable
+          path: smart-mudabber-windows-x64-portable.zip
           if-no-files-found: warn
           retention-days: 30
 
       # ============================================================
       # 23) Inno Setup → مثبّت EXE واحد
       # ============================================================
+      - name: Detect actual EXE name
+        if: success()
+        shell: pwsh
+        run: |
+          $release = "build\windows\x64\runner\Release"
+          if (-not (Test-Path $release)) {
+            Write-Error "Release folder not found: $release"
+            exit 1
+          }
+          $exe = Get-ChildItem $release -Filter "*.exe" |
+                 Where-Object { $_.Name -notmatch '^flutter_windows' } |
+                 Select-Object -First 1
+          if (-not $exe) { Write-Error "No EXE found in $release"; exit 1 }
+          Write-Host "Detected EXE: $($exe.Name)"
+          "ACTUAL_EXE=$($exe.Name)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Install Inno Setup
         if: success()
-        run: choco install innosetup -y --no-progress
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (Test-Path $iscc) {
+            Write-Host "Inno Setup already installed: $iscc"
+            exit 0
+          }
+          Write-Host "Installing Inno Setup via Chocolatey..."
+          choco install innosetup -y --no-progress
+          if (-not (Test-Path $iscc)) {
+            Write-Error "ISCC.exe not found after install"
+            exit 1
+          }
+          Write-Host "Inno Setup installed: $iscc"
+
+      - name: Generate installer.iss dynamically
+        if: success()
+        shell: pwsh
+        run: |
+          $exeName = $env:ACTUAL_EXE
+          if ([string]::IsNullOrEmpty($exeName)) { Write-Error "ACTUAL_EXE not set"; exit 1 }
+          Write-Host "Generating installer.iss for: $exeName"
+
+          # تحقق من وجود الأيقونة
+          $iconLine = ""
+          if (Test-Path "windows\runner\resources\app_icon.ico") {
+            $iconLine = "SetupIconFile=windows\runner\resources\app_icon.ico"
+            Write-Host "Icon found - will embed."
+          } else {
+            Write-Host "No app_icon.ico - skipping SetupIconFile."
+          }
+
+          $iss = @"
+[Setup]
+AppId={{8F3B2C1A-4D5E-4F6A-9B7C-1D2E3F4A5B6C}
+AppName=Smart Mudabber
+AppVersion=1.0.0
+AppPublisher=Smart Mudabber
+DefaultDirName={autopf}\Smart Mudabber
+DefaultGroupName=Smart Mudabber
+DisableProgramGroupPage=yes
+OutputDir=build\installer
+OutputBaseFilename=Smart-Mudabber-Setup-1.0.0
+Compression=lzma2/ultra64
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+PrivilegesRequired=admin
+UninstallDisplayIcon={app}\$exeName
+$iconLine
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+Source: "build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\Smart Mudabber"; Filename: "{app}\$exeName"
+Name: "{group}\{cm:UninstallProgram,Smart Mudabber}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Smart Mudabber"; Filename: "{app}\$exeName"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\$exeName"; Description: "{cm:LaunchProgram,Smart Mudabber}"; Flags: nowait postinstall skipifsilent
+"@
+          Set-Content -Path "installer.iss" -Value $iss -Encoding utf8NoBOM
+          Write-Host "installer.iss generated."
+          Get-Content installer.iss
 
       - name: Prepare installer output dir
         if: success()
         shell: pwsh
         run: New-Item -ItemType Directory -Force -Path "build\installer" | Out-Null
 
-      - name: Create Installer (Single EXE)
+      - name: Build installer (ISCC)
         if: success()
         shell: pwsh
         run: |
-          if (-not (Test-Path "installer.iss")) {
-            Write-Warning "installer.iss not found - skipping installer creation"
-            exit 0
-          }
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { Write-Error "ISCC.exe not found"; exit 1 }
-          & $iscc "installer.iss"
-          if ($LASTEXITCODE -ne 0) { Write-Error "ISCC failed (exit $LASTEXITCODE)"; exit 1 }
+          Write-Host "Running ISCC..."
+          & $iscc "installer.iss" 2>&1 | Tee-Object -FilePath "iscc.log"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "=== ISCC log ==="
+            Get-Content "iscc.log"
+            Write-Error "ISCC failed (exit $LASTEXITCODE)"
+            exit 1
+          }
+          Write-Host "Installer built successfully."
+
+      - name: List installer output
+        if: success()
+        shell: pwsh
+        run: |
+          Get-ChildItem "build\installer" -ErrorAction SilentlyContinue |
+            Select-Object Name, Length, LastWriteTime
 
       - name: Upload Single EXE installer
         if: success()
@@ -401,4 +489,15 @@ jobs:
           name: installer-exe
           path: build/installer/*.exe
           retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload ISCC log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iscc-log
+          path: |
+            iscc.log
+            installer.iss
           if-no-files-found: ignore
+          retention-days: 7
