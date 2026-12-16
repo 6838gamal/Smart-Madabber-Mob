@@ -7,6 +7,9 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
+// ============================================================
+// Native logging to %LOCALAPPDATA%\SmartMudabber\startup.log
+// ============================================================
 static std::wstring GetLogPath() {
   wchar_t* localAppData = nullptr;
   if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &localAppData))) {
@@ -39,6 +42,7 @@ FlutterWindow::~FlutterWindow() {}
 
 bool FlutterWindow::OnCreate() {
   NativeLog("FlutterWindow::OnCreate() started");
+
   if (!Win32Window::OnCreate()) {
     NativeLog("ERROR: Win32Window::OnCreate() returned false");
     return false;
@@ -48,29 +52,42 @@ bool FlutterWindow::OnCreate() {
   RECT frame = GetClientArea();
   NativeLog("GetClientArea OK");
 
+  // The size here must match the window dimensions to avoid unnecessary surface
+  // creation / destruction in the startup path.
   flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
       frame.right - frame.left, frame.bottom - frame.top, project_);
   NativeLog("FlutterViewController created");
 
+  // Ensure that basic setup of the controller was successful.
   if (!flutter_controller_->engine() || !flutter_controller_->view()) {
     NativeLog("ERROR: flutter_controller_->engine() or view() is null");
     return false;
   }
   NativeLog("engine() and view() OK");
 
+  NativeLog("Calling RegisterPlugins...");
   RegisterPlugins(flutter_controller_->engine());
   NativeLog("RegisterPlugins done");
 
+  NativeLog("Calling SetChildContent...");
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
   NativeLog("SetChildContent done");
 
+  NativeLog("Calling SetNextFrameCallback...");
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     NativeLog("SetNextFrameCallback: showing window");
     this->Show();
+    NativeLog("Show() done");
   });
+  NativeLog("SetNextFrameCallback done");
 
+  // Flutter can complete the first frame before the "show window" callback is
+  // registered. The following call ensures a frame is pending to ensure the
+  // window is shown. It is a no-op if the first frame hasn't completed yet.
+  NativeLog("Calling ForceRedraw...");
   flutter_controller_->ForceRedraw();
   NativeLog("ForceRedraw done - OnCreate returning true");
+
   return true;
 }
 
@@ -79,6 +96,7 @@ void FlutterWindow::OnDestroy() {
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
+
   Win32Window::OnDestroy();
 }
 
@@ -86,6 +104,7 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
