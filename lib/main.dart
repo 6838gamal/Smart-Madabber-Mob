@@ -16,80 +16,109 @@ import 'providers/app_provider.dart'; // مؤقتاً لـ storage فقط
 import 'theme/app_theme.dart';
 import 'screens/home_screen.dart';
 
+// ============================================================
+// سجل التشخيص — يُكتب في %LOCALAPPDATA%\SmartMudabber\startup.log
+// ============================================================
+File? _logFile;
+
+void _initLog() {
+  try {
+    final localAppData = Platform.environment['LOCALAPPDATA'];
+    if (localAppData == null || localAppData.isEmpty) return;
+    final dir = Directory('$localAppData\\SmartMudabber');
+    if (!dir.existsSync()) {
+      dir.createSync(recursive: true);
+    }
+    _logFile = File('${dir.path}\\startup.log');
+    _logFile!.writeAsStringSync(
+      '=== Smart Mudabber Startup Log ===\n'
+      'TIME: ${DateTime.now().toIso8601String()}\n'
+      'EXE: ${Platform.resolvedExecutable}\n'
+      'OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}\n'
+      'DART: ${Platform.version}\n'
+      '=====================================\n\n',
+      mode: FileMode.append,
+    );
+  } catch (_) {
+    // لا شيء
+  }
+}
+
+void _log(String label, [Object? error, StackTrace? stack]) {
+  try {
+    final ts = DateTime.now().toIso8601String();
+    final buf = StringBuffer();
+    buf.writeln('[$ts] $label');
+    if (error != null) buf.writeln('  ERROR: $error');
+    if (stack != null) buf.writeln('  STACK:\n$stack');
+    buf.writeln();
+    _logFile?.writeAsStringSync(buf.toString(), mode: FileMode.append);
+  } catch (_) {
+    // لا شيء
+  }
+}
+
 void main() async {
-  // 1) تهيئة Flutter Binding أولاً (ضروري في Release على Windows)
+  // 1) تهيئة Flutter Binding أولاً
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 2) ملف سجل الأخطاء بجانب EXE
-  File? logFile;
-  try {
-    final exeDir = File(Platform.resolvedExecutable).parent.path;
-    logFile = File('$exeDir\\startup_error.log');
-  } catch (_) {
-    logFile = null;
-  }
-
-  void writeLog(String label, Object error, StackTrace? stack) {
-    try {
-      logFile?.writeAsStringSync(
-        '=== $label ===\n'
-        'TIME: ${DateTime.now().toIso8601String()}\n'
-        'ERROR: $error\n\n'
-        'STACK:\n${stack ?? "(no stack)"}\n\n',
-        mode: FileMode.append,
-      );
-    } catch (_) {
-      // لا شيء — لا نريد أن يفشل التطبيق بسبب السجل
-    }
-  }
+  // 2) تهيئة السجل
+  _initLog();
+  _log('main() started');
 
   // 3) التقاط أخطاء Flutter Framework
   FlutterError.onError = (FlutterErrorDetails details) {
-    writeLog('FLUTTER ERROR', details.exception, details.stack);
+    _log('FLUTTER ERROR', details.exception, details.stack);
     FlutterError.presentError(details);
   };
 
-  // 4) التقاط أخطاء PlatformDispatcher (أخطاء غير ملتقطة)
+  // 4) التقاط أخطاء PlatformDispatcher
   WidgetsBinding.instance.platformDispatcher.onError =
       (Object error, StackTrace stack) {
-    writeLog('PLATFORM ERROR', error, stack);
+    _log('PLATFORM ERROR', error, stack);
     return true;
   };
 
   // 5) تشغيل التطبيق داخل Zone محمي
   runZonedGuarded(
     () {
+      _log('runZonedGuarded: calling runApp()');
       runApp(
         MultiProvider(
           providers: [
-            // ── الإعدادات (اللغة/الثيم/التحميل) ──────────────
-            ChangeNotifierProvider(create: (_) => SettingsProvider()..init()),
-
-            // ── التنقل ───────────────────────────────────────
-            ChangeNotifierProvider(create: (_) => NavigationProvider()),
-
-            // ── البيانات المرجعية ────────────────────────────
-            ChangeNotifierProvider(create: (_) => CoreProvider()),
-
-            // ── المخزون ──────────────────────────────────────
-            ChangeNotifierProvider(create: (_) => InventoryProvider()),
-
-            // ── الخزينة ──────────────────────────────────────
-            ChangeNotifierProvider(create: (_) => TreasuryProvider()),
-
-            // ── AppProvider (مؤقتاً: storage) ────────────────
-            ChangeNotifierProvider(create: (_) => AppProvider()),
-
-            // ── المبيعات ─────────────────────────────────────
+            ChangeNotifierProvider(create: (_) {
+              _log('creating SettingsProvider');
+              return SettingsProvider()..init();
+            }),
+            ChangeNotifierProvider(create: (_) {
+              _log('creating NavigationProvider');
+              return NavigationProvider();
+            }),
+            ChangeNotifierProvider(create: (_) {
+              _log('creating CoreProvider');
+              return CoreProvider();
+            }),
+            ChangeNotifierProvider(create: (_) {
+              _log('creating InventoryProvider');
+              return InventoryProvider();
+            }),
+            ChangeNotifierProvider(create: (_) {
+              _log('creating TreasuryProvider');
+              return TreasuryProvider();
+            }),
+            ChangeNotifierProvider(create: (_) {
+              _log('creating AppProvider');
+              return AppProvider();
+            }),
             ChangeNotifierProvider(create: (ctx) {
+              _log('creating SalesProvider');
               final app = ctx.read<AppProvider>();
               final sales = SalesProvider(app.storage);
               sales.init();
               return sales;
             }),
-
-            // ── المشتريات ────────────────────────────────────
             ChangeNotifierProvider(create: (ctx) {
+              _log('creating PurchasesProvider');
               final app = ctx.read<AppProvider>();
               final purchases = PurchasesProvider(app.storage);
               purchases.init();
@@ -99,9 +128,10 @@ void main() async {
           child: const SmartAdvisorApp(),
         ),
       );
+      _log('runApp() returned');
     },
     (Object error, StackTrace stack) {
-      writeLog('ZONE ERROR', error, stack);
+      _log('ZONE ERROR', error, stack);
     },
   );
 }
@@ -111,6 +141,7 @@ class SmartAdvisorApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    _log('SmartAdvisorApp.build()');
     final settings = context.watch<SettingsProvider>();
     final isAr = settings.language == 'ar';
 
