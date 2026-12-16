@@ -50,7 +50,8 @@ void main() async {
   };
 
   // 4) التقاط أخطاء PlatformDispatcher (أخطاء غير ملتقطة)
-  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+  WidgetsBinding.instance.platformDispatcher.onError =
+      (Object error, StackTrace stack) {
     writeLog('PLATFORM ERROR', error, stack);
     return true;
   };
