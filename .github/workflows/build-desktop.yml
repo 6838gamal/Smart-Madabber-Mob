@@ -361,7 +361,7 @@ jobs:
           retention-days: 30
 
       # ============================================================
-      # 23) Inno Setup → مثبّت EXE واحد
+      # 23) Inno Setup → مثبّت EXE واحد (بدون installer.iss في المستودع)
       # ============================================================
       - name: Detect actual EXE name
         if: success()
@@ -396,13 +396,13 @@ jobs:
           }
           Write-Host "Inno Setup installed: $iscc"
 
-      - name: Generate installer.iss dynamically
+      - name: Generate temporary installer.iss (in temp dir)
         if: success()
         shell: pwsh
         run: |
           $exeName = $env:ACTUAL_EXE
           if ([string]::IsNullOrEmpty($exeName)) { Write-Error "ACTUAL_EXE not set"; exit 1 }
-          Write-Host "Generating installer.iss for: $exeName"
+          Write-Host "Generating temporary installer.iss for: $exeName"
 
           $iconLine = ""
           if (Test-Path "windows\runner\resources\app_icon.ico") {
@@ -451,9 +451,10 @@ jobs:
           )
 
           $issContent = ($issLines -join "`r`n")
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) "installer.iss"), $issContent, (New-Object System.Text.UTF8Encoding $false))
-          Write-Host "installer.iss generated."
-          Get-Content installer.iss
+          $tempIss = Join-Path $env:RUNNER_TEMP "installer_temp.iss"
+          [System.IO.File]::WriteAllText($tempIss, $issContent, (New-Object System.Text.UTF8Encoding $false))
+          Write-Host "Temporary installer.iss written to: $tempIss"
+          "TEMP_ISS=$tempIss" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Prepare installer output dir
         if: success()
@@ -466,8 +467,10 @@ jobs:
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { Write-Error "ISCC.exe not found"; exit 1 }
-          Write-Host "Running ISCC..."
-          & $iscc "installer.iss" 2>&1 | Tee-Object -FilePath "iscc.log"
+          $tempIss = $env:TEMP_ISS
+          if (-not (Test-Path $tempIss)) { Write-Error "TEMP_ISS not found: $tempIss"; exit 1 }
+          Write-Host "Running ISCC with: $tempIss"
+          & $iscc "$tempIss" 2>&1 | Tee-Object -FilePath "iscc.log"
           if ($LASTEXITCODE -ne 0) {
             Write-Host "=== ISCC log ==="
             Get-Content "iscc.log"
@@ -475,6 +478,15 @@ jobs:
             exit 1
           }
           Write-Host "Installer built successfully."
+
+      - name: Cleanup temporary installer.iss
+        if: always()
+        shell: pwsh
+        run: |
+          if ($env:TEMP_ISS -and (Test-Path $env:TEMP_ISS)) {
+            Remove-Item $env:TEMP_ISS -Force -ErrorAction SilentlyContinue
+            Write-Host "Removed temporary installer.iss"
+          }
 
       - name: List installer output
         if: success()
@@ -497,8 +509,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: iscc-log
-          path: |
-            iscc.log
-            installer.iss
+          path: iscc.log
           if-no-files-found: ignore
           retention-days: 7
