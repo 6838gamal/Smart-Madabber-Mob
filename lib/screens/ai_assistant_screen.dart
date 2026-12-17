@@ -14,7 +14,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/chat_message.dart';
 import '../services/ai_assistant_service.dart';
-import '../services/tts_service.dart';
+// import '../services/tts_service.dart'; // 🔕 TTS معطّل مؤقتاً
 import '../theme/app_theme.dart';
 
 class AiAssistantScreen extends StatefulWidget {
@@ -29,7 +29,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final _inputCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
   final _service = AiAssistantService();
-  final _tts = TtsService();
+  // final _tts = TtsService(); // 🔕 TTS معطّل مؤقتاً
   final _audioPlayer = AudioPlayer();
   // final _recorder = AudioRecorder(); // 🔕 معطّل مؤقتاً
 
@@ -66,7 +66,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     _scrollCtrl.dispose();
     // _recorder.dispose(); // 🔕 معطّل مؤقتاً
     _audioPlayer.dispose();
-    _tts.stop();
+    // _tts.stop(); // 🔕 TTS معطّل مؤقتاً
     // _recordTimer?.cancel(); // 🔕 معطّل مؤقتاً
     super.dispose();
   }
@@ -164,11 +164,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   Future<void> _speakText(String text) async {
-    try {
-      await _tts.speak(text);
-    } catch (e) {
-      // تجاهل أخطاء TTS
-    }
+    // 🔕 TTS معطّل مؤقتاً
+    // try {
+    //   await _tts.speak(text);
+    // } catch (e) {
+    //   // تجاهل أخطاء TTS
+    // }
+    debugPrint('[TTS disabled] $text');
   }
 
   // ── رفع ملف ──
@@ -244,7 +246,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             ),
             onPressed: () {
               setState(() => _autoSpeak = !_autoSpeak);
-              if (!_autoSpeak) _tts.stop();
+              // if (!_autoSpeak) _tts.stop(); // 🔕 TTS معطّل مؤقتاً
             },
           ),
           IconButton(
